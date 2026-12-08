@@ -70,9 +70,13 @@ AI_Use_Enhancer/
 │   ├── ai-jail-guard/                # Deterministic PreToolUse safety guardrail (Claude Code + Antigravity)
 │   └── auto-pilot/                   # Zero-token /compact watchdog & missing-harness detector
 ├── skills/
-│   ├── CATALOG.md                    # Curated catalog of top open-source skills/tools with upstream links
-│   └── disk-cleanup/SKILL.md         # Zero-AI-first disk cleanup + Distill-Before-Delete workflow
-├── templates/project-harness/        # Copy-ready starter kit for any new Web/TS or Python project
+│   ├── CATALOG.md                    # Curated catalog of top open-source ecosystems (incl. cursor/plugins MIT gems)
+│   ├── advisor/SKILL.md              # /advisor: fast worker + read-only strong-model checkpoints (0 fixed tok)
+│   ├── cli-for-agents/SKILL.md       # /cli-for-agents: 9-rule headless agent-friendly CLI checklist (0 fixed tok)
+│   ├── correct/SKILL.md              # /correct: escalate repeated mistakes up the Trust Pyramid (0 fixed tok)
+│   ├── disk-cleanup/SKILL.md         # /disk-cleanup: zero-AI-first cleanup + Distill-Before-Delete (0 fixed tok)
+│   └── verify-this/SKILL.md          # /verify-this: falsifiable baseline-vs-treatment proof gate (0 fixed tok)
+├── templates/project-harness/        # Copy-ready starter kit (AGENTS.md, CLAUDE.md, FEATURE_MAP.md, verify-edit)
 ├── scripts/
 │   ├── ai-clean-all.ps1              # Read-only-first Windows disk cleaner with hardened memory gate
 │   ├── extract-session-digest.mjs    # Zero-AI streaming session triager & ~3 KB pre-digester (Claude + Antigravity)
@@ -80,6 +84,7 @@ AI_Use_Enhancer/
 │   └── bootstrap-windows.ps1         # Idempotent Windows CLI toolchain installer (winget + uv/ruff/biome/gh)
 └── docs/
     ├── claude-code-and-cowork-guide.md  # Friendly guide specifically for Claude Code & Cowork users
+    ├── engineering-trust-pyramid.md     # Inverse Trust Pyramid, gardening, anti-slop & 70/30 verification guide
     ├── token-optimization-playbook.md   # Deep playbook on model routing, /compact, hooks & Lazy MCP
     ├── architecture-and-concepts.md     # Visual architecture + plain-English glossary for beginners
     └── security-and-safety.md           # Practical OpSec checklist for safe AI coding
@@ -101,7 +106,7 @@ node scripts/test-cleanup-pipeline.mjs
 
 ## Credits & Upstream Ecosystem
 
-This repository contains 100% original orchestration rules, dual-harness hooks, templates, and documentation inspired by and curated alongside outstanding open-source projects — see [skills/CATALOG.md](skills/CATALOG.md) for direct upstream links, licenses, and official installation commands (including `ai-memory`, `ponytail`, `mattpocock-skills`, `modern-web-guidance`, `hallmark`, `impeccable`, `unslop`, `cli/cli`, `akitaonrails/my-skills`, and `cargo-clean-all`).
+This repository contains original orchestration rules, dual-harness hooks, templates, and documentation inspired by and curated alongside outstanding open-source projects — see [skills/CATALOG.md](skills/CATALOG.md) for direct upstream links, licenses, and official installation commands (including `cursor/plugins` MIT skills such as `pstack`, `advisor`, `cursor-team-kit`, `cli-for-agent`, `agent-compatibility`, plus `ai-memory`, `ponytail`, `mattpocock-skills`, `modern-web-guidance`, `hallmark`, `impeccable`, `unslop`, `cli/cli`, `akitaonrails/my-skills`, and `cargo-clean-all`, and Lauren Tan's *"All Code Is Slop (Except Mine)"*).
 
 ## License
 

@@ -25,6 +25,22 @@
 
 ---
 
+## 2.5. `cursor/plugins` Official MIT Ecosystem (Multi-Harness Gems)
+
+Upstream: [**`cursor/plugins`**](https://github.com/cursor/plugins) (MIT across all 17 first-party plugins; also ships `.claude-plugin/marketplace.json` and an automated multi-harness generator `scripts/generate-pstack-harness-trees.mjs` for Claude Code!). Highest-signal plugins worth using or adapting:
+
+| Plugin | License | Multi-Harness? | What It Adds |
+| :--- | :---: | :---: | :--- |
+| **`pstack`** (*"potato stack"*, Lauren Tan) | MIT | Yes (`harness/pstack/claude-code/`) | 60 skills & 24 principles: `/correct` (encode mistakes up the Trust Pyramid), `/no-prose` (ablate unnecessary rules), `/no-comments`, `/create-verification-skill` (Feature Map + app CLI), `/interrogate` (multi-model adversarial repros), `/statechart` (TLA+ / Lean 4 visual proofs), `/benchmark-checklist`, `/show-me-your-work`. |
+| **`cursor-team-kit`** | MIT | 16/18 skills | `/verify-this` (baseline vs treatment falsifiable proof), `control-cli`, `control-ui`, `deslop`, `make-pr-easy-to-review`, standalone HTML `pr-review-canvas`, `fix-ci`, `run-smoke-tests`. |
+| **`advisor`** | MIT | Adaptable (`skills/advisor` here) | Fast worker + read-only strong-model advisor consulted at 4 selective checkpoints with verbatim-evidence briefings. |
+| **`agent-compatibility`** | MIT | Yes (`npx -y agent-compatibility@latest`) | Deterministic repo scan (70% weight) + 3 cold-agent workflow audits (startup, validation, docs reliability) producing prioritized fixes. |
+| **`cli-for-agent`** | MIT | 100% Portable (`skills/cli-for-agents` here) | 9-rule checklist for designing headless, automation-friendly CLIs agents never hang on. |
+| **`thermos`** & **`dyl-stack`** | MIT | Yes | Parallel 2-subagent deep review (security/correctness + maintainability/1k-line rule) + `dyl-review` (≤7 terse bullets, `🟢/🟡/🔴`) + `principle-the-algorithm` (Question → Delete → Optimize → Accelerate → Automate). |
+| **`continual-learning`**, **`ralph-loop`**, **`teaching`** | MIT | Partial / Portable | Stop-hook learning loop (Cursor-specific hook, overlaps with `ai-memory`), `.cursor/ralph/scratchpad.md` verification loops, and `teaching` learning-path/retrospective skills. |
+
+---
+
 ## 3. GitHub Operations (CLI-First — Zero Heavy MCP)
 
 | Tool | Upstream | Why CLI-First Beats Heavy GitHub MCP |

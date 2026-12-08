@@ -1,4 +1,4 @@
-﻿# bootstrap-windows.ps1 — Idempotent Windows CLI & Dev Toolchain Bootstrapper
+# bootstrap-windows.ps1 — Idempotent Windows CLI & Dev Toolchain Bootstrapper
 # Installs fast deterministic tools that cut AI debugging loops and token waste.
 # Safe to re-run. Contains zero secrets or user-specific paths.
 #

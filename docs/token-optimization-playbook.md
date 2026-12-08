@@ -29,6 +29,10 @@
    Keep each repo's `AGENTS.md` / `CLAUDE.md` short: build/test commands, task routing, invariants, and *links* to deeper docs (loaded only when needed).
 5. **Zero-LLM persistent memory (`ai-memory`):**
    Local Git wiki + SQLite FTS5 + local CPU embeddings (`all-MiniLM-L6-v2`) lets you resume a project weeks later with *"what did we decide about X?"* instead of re-explaining context or pasting whole files.
+6. **Spend ~70% on verification, ~20–30% on generation — and fix the inner loop first:**
+   High-velocity production teams (*"All Code Is Slop (Except Mine)"*) invest most tokens in proving changes work (deterministic lints → gardening old workarounds → runtime/property verification via `/verify-this` and `docs/FEATURE_MAP.md`). Never scale parallel subagents on top of an unverified inner loop — it multiplies repair token spend.
+7. **Use the `/advisor` pattern for routine work on fast models:**
+   Run day-to-day execution on a cheaper/faster model (**Sonnet/Haiku** or **Hydrogen**) and consult a strong read-only model (**Opus** / **Pro**) at most 3–4 times at high-leverage checkpoints (major architecture choice, stuck after 2 attempts / before a workaround, pre-completion on >2 files). See [docs/engineering-trust-pyramid.md](engineering-trust-pyramid.md).
 
 ---
 

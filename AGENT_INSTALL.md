@@ -58,8 +58,9 @@ Only install the components the user approved in Phase 1.
    - Back up `~/.claude/settings.json` and merge the hook entries from `plugins/ai-jail-guard/hooks.claude.json` and `plugins/auto-pilot/hooks.claude.json`, replacing `<REPO_OR_INSTALL_DIR>` with the user's actual absolute path.
    - Verify Node.js (`node -v`, v18+ required) is on `PATH`.
 3. **Skills & Project Templates:**
-   - Copy `skills/disk-cleanup/SKILL.md` into `~/.claude/skills/disk-cleanup/SKILL.md` if desired.
-   - Show the user how to copy `templates/project-harness/` (which includes both `AGENTS.md` and a `CLAUDE.md` pointer!) into any new project folder.
+   - Copy the portable slash-only skills (`skills/{advisor,cli-for-agents,correct,disk-cleanup,verify-this}/SKILL.md`, all **0 fixed tokens/turn**) into `~/.claude/skills/` if desired.
+   - Show the user how to copy `templates/project-harness/` (which includes `AGENTS.md`, `CLAUDE.md`, `docs/FEATURE_MAP.md`, and `verify-edit.mjs`!) into any new project folder.
+   - Optional repo audit: run `npx -y agent-compatibility@latest` (from `cursor/plugins`) on any active project to check agent readiness.
 4. **Optional Cowork Note:** For non-technical Claude Cowork sessions (documents, spreadsheets, research, everyday automation), emphasize **Pre-Flight Triage** (clarifying questions before doing bulk work), **`/compact`** on long chats, and **`ai-jail-guard`** protecting personal files outside the chosen working folder.
 
 ### B. Google Antigravity (`~/.gemini/config/`)
@@ -71,8 +72,8 @@ Only install the components the user approved in Phase 1.
    - Copy `plugins/ai-jail-guard/` and `plugins/auto-pilot/` into `~/.gemini/config/plugins/`.
    - Rename/configure `hooks.antigravity.json` -> `hooks.json` inside each plugin, updating the absolute path to `guard.mjs` / `autopilot.mjs` for the user's machine.
    - Do **not** hand-edit `~/.gemini/config/config.json`; guide the user to enable/verify plugins in the Antigravity UI if needed.
-3. **Disk Cleanup Skill:**
-   - Copy `skills/disk-cleanup/SKILL.md` into `~/.gemini/config/skills/disk-cleanup/SKILL.md` (or a plugin) and point its script paths to where the user cloned `AI_Use_Enhancer`.
+3. **Zero-Fixed-Token Slash Skills:**
+   - Copy `skills/{advisor,cli-for-agents,correct,disk-cleanup,verify-this}/SKILL.md` into `~/.gemini/config/skills/` (or a plugin) and point `disk-cleanup` script paths to where the user cloned `AI_Use_Enhancer`. All 5 set `disable-model-invocation: true` (**0 fixed tokens/turn**).
 
 ### C. Cursor / Codex / Gemini CLI
 

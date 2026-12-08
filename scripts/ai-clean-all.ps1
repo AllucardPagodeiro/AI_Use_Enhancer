@@ -1,4 +1,4 @@
-﻿# ai-clean-all.ps1 — Zero-AI-First Disk Cleanup & Distill-Before-Delete Gate (Windows)
+# ai-clean-all.ps1 — Zero-AI-First Disk Cleanup & Distill-Before-Delete Gate (Windows)
 # Inspired by dnlmlr/cargo-clean-all (--keep-days, --keep-size, dry-run first) and
 # akitaonrails' "A limpeza da casa na era do AI coding", integrated with ai-memory.
 #
