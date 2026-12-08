@@ -34,6 +34,30 @@ and run the included self-tests to verify everything works.
 
 ---
 
+## Central Control Hub (Local Observability + `ai-memory` Studio)
+
+Launch a **zero-dependency** local dashboard (`node hub/server.mjs` -> `http://127.0.0.1:49390`) that reads real token telemetry across **Google Antigravity** and **Claude Code / Cowork**, cross-filters every chart on click (`Period × Metric × Harness × Project × Model × Tier × Day`), and visualizes your live **`ai-memory`** Knowledge Graph, ingestion noise-drop funnel, SQLite storage posture, CLI toolchain, plugins, and retention health — with Dark/Light mode and zero cloud uploads.
+
+```bash
+# Live telemetry from your own machine (Node.js 18+, zero npm install)
+node hub/server.mjs
+
+# Try instantly with anonymized synthetic data (safe for demos & screenshots)
+node hub/server.mjs --demo
+```
+
+### Interactive Token & Model Telemetry (`--demo` preview)
+
+![AI_Use_Enhancer Control Hub — Tokens & Overview](docs/assets/hub-overview.png)
+
+### Live `ai-memory` Studio & Knowledge Graph (`--demo` preview)
+
+![AI_Use_Enhancer Control Hub — ai-memory Studio](docs/assets/hub-ai-memory.png)
+
+> See [hub/README.md](hub/README.md) for CLI flags (`--port`, `--demo`, `--json-snapshot`), deep links (`#overview`, `#memory`, `#environment`, `#disk`), and the loopback-only security model.
+
+---
+
 ## Why This Exists (The 5 Core Problems It Solves)
 
 | Everyday Problem with AI Coding | How `AI_Use_Enhancer` Fixes It | Token Cost |
@@ -50,6 +74,7 @@ and run the included self-tests to verify everything works.
 
 | Component | Claude Code & Cowork | Google Antigravity | Cursor / Codex / Gemini CLI | OS Support |
 | :--- | :---: | :---: | :---: | :---: |
+| **Central Control Hub (`hub/server.mjs`)** | Native (`~/.claude/projects`) | Native (`~/.gemini/antigravity/brain`) | Demo + `ai-memory` / Toolchain | Win / macOS / Linux |
 | **`AGENT_INSTALL.md` auto-onboarding** | Native | Native | Native | Win / macOS / Linux |
 | **Universal Rules (`CLAUDE.md` / `AGENTS.md`)** | Native (`~/.claude/CLAUDE.md`) | Native (`~/.gemini/config/rules/`) | Native | Win / macOS / Linux |
 | **`plugins/ai-jail-guard` (`PreToolUse`)** | Native (`hooks.claude.json`) | Native (`hooks.antigravity.json`) | Adaptable | Win / macOS / Linux |
@@ -65,6 +90,12 @@ and run the included self-tests to verify everything works.
 ```text
 AI_Use_Enhancer/
 ├── AGENT_INSTALL.md                  # Safe, step-by-step protocol any AI follows to adapt this kit to your PC
+├── hub/                              # Zero-dependency Central Control Hub (live telemetry + ai-memory Studio + --demo)
+│   ├── server.mjs                    # Loopback-only HTTP server with Host/Origin/CSRF guards
+│   ├── collector.mjs                 # Streams Antigravity + Claude Code logs, ai-memory, toolchain & hooks
+│   ├── demo-data.mjs                 # Anonymized synthetic dataset for safe --demo previews
+│   ├── test-hub.mjs                  # Isolated automated Hub API, security & collector test suite
+│   └── public/                       # Interactive SVG charts, Knowledge Graph, Dark/Light Operate-mode UI
 ├── rules/                            # Drop-in global orchestration rules (CLAUDE.md, AGENTS.md, universal)
 ├── plugins/
 │   ├── ai-jail-guard/                # Deterministic PreToolUse safety guardrail (Claude Code + Antigravity)
@@ -100,6 +131,7 @@ All included hooks and cleanup scripts ship with isolated self-tests that run in
 node plugins/ai-jail-guard/scripts/test-guard.mjs
 node plugins/auto-pilot/scripts/test-autopilot.mjs
 node scripts/test-cleanup-pipeline.mjs
+node hub/test-hub.mjs
 ```
 
 ---

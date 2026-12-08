@@ -19,6 +19,8 @@ jobs:
         run: node plugins/auto-pilot/scripts/test-autopilot.mjs
       - name: Run cleanup & digest pipeline tests
         run: node scripts/test-cleanup-pipeline.mjs
+      - name: Run Central Control Hub tests
+        run: node hub/test-hub.mjs
 
   test-windows:
     runs-on: windows-latest
@@ -27,9 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run full Windows test suite (including PowerShell ai-clean-all.ps1)
+      - name: Run full Windows test suite (including PowerShell ai-clean-all.ps1 & Control Hub)
         shell: pwsh
         run: |
           node plugins/ai-jail-guard/scripts/test-guard.mjs
           node plugins/auto-pilot/scripts/test-autopilot.mjs
           node scripts/test-cleanup-pipeline.mjs
+          node hub/test-hub.mjs

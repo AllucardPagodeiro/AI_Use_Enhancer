@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("ai-hub-color-scheme");
+      document.querySelector('meta[name="color-scheme"]').content = saved || "dark";
+    } catch {}
+  </script>
+  <title>AI_Use_Enhancer — Central Control Hub</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <rect x="3" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.75" fill="none" />
+          <rect x="13" y="3" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.75" fill="none" />
+          <rect x="3" y="13" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.75" fill="none" />
+          <path d="M17 13v8M13 17h8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-title">AI_Use_Enhancer</span>
+          <span class="brand-sub">Control Hub</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item" data-view="overview" aria-current="page">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3 13h8V3H3v10Zm10 8h8V11h-8v10ZM3 21h8v-6H3v6Zm10-18v6h8V3h-8Z" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linejoin="round"/></svg>
+          <span>Tokens &amp; Overview</span>
+        </button>
+        <button type="button" class="nav-item" data-view="memory">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="6" cy="6" r="2.5" stroke="currentColor" stroke-width="1.75" fill="none"/><circle cx="18" cy="6" r="2.5" stroke="currentColor" stroke-width="1.75" fill="none"/><circle cx="12" cy="18" r="2.5" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M8.2 7.2 11 15.6M15.8 7.2 13 15.6M8.5 6h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span>ai-memory Studio</span>
+          <span class="nav-badge" id="nav-memory-badge">—</span>
+        </button>
+        <button type="button" class="nav-item" data-view="environment">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="18" cy="18" r="2" stroke="currentColor" stroke-width="1.75" fill="none"/></svg>
+          <span>Environment &amp; Stack</span>
+          <span class="nav-badge" id="nav-tools-badge">—</span>
+        </button>
+        <button type="button" class="nav-item" data-view="disk">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" stroke="currentColor" stroke-width="1.75" fill="none"/></svg>
+          <span>Disk &amp; Retention</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-row">
+          <span class="status-dot" id="hub-mode-dot"></span>
+          <span id="hub-mode-label">Loading telemetry…</span>
+        </div>
+        <div class="meta-line" id="hub-host-meta">—</div>
+        <div class="meta-line" id="hub-updated-at">—</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Surface -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-only" id="btn-menu" aria-label="Toggle navigation">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          </button>
+          <h1 class="view-title" id="view-title">Tokens &amp; Overview</h1>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="segmented" role="group" aria-label="Time period filter" id="period-group">
+            <button type="button" data-period="1" aria-pressed="false">24h</button>
+            <button type="button" data-period="7" aria-pressed="false">7d</button>
+            <button type="button" data-period="30" aria-pressed="false">30d</button>
+            <button type="button" data-period="all" aria-pressed="true">All</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Metric display mode" id="metric-group">
+            <button type="button" data-metric="total" aria-pressed="true">Total</button>
+            <button type="button" data-metric="active" aria-pressed="false">Active</button>
+            <button type="button" data-metric="steps" aria-pressed="false">Calls</button>
+          </div>
+
+          <select id="harness-select" class="select-ctrl" aria-label="Filter by AI harness">
+            <option value="all">All Harnesses</option>
+            <option value="antigravity">Antigravity</option>
+            <option value="claude">Claude Code</option>
+          </select>
+
+          <button type="button" class="btn-secondary" id="btn-refresh" title="Reload live telemetry">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Refresh</span>
+          </button>
+
+          <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle color theme" title="Toggle Light / Dark theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Active Cross-Filter Strip -->
+      <div class="filter-strip" id="filter-strip" hidden aria-live="polite">
+        <span class="filter-strip-label">Active cross-filters:</span>
+        <div class="filter-chips" id="filter-chips"></div>
+        <button type="button" class="link-btn" id="btn-clear-filters">Reset all</button>
+      </div>
+
+      <!-- Status Toast / Action Banner -->
+      <div class="action-banner" id="action-banner" hidden role="status" aria-live="polite"></div>
+
+      <main class="workspace" id="workspace">
+        <!-- VIEW 1: OVERVIEW & TOKENS -->
+        <section class="view-pane" id="view-overview" data-view-pane="overview">
+          <div class="kpi-grid" id="overview-kpis"></div>
+
+          <div class="chart-grid-primary">
+            <article class="panel panel-wide">
+              <div class="panel-head">
+                <div>
+                  <h2>Token Consumption Over Time</h2>
+                  <p class="panel-sub">Click any date bar to cross-filter models, projects, and sessions.</p>
+                </div>
+                <div class="legend-inline" id="timeseries-legend"></div>
+              </div>
+              <div class="chart-host" id="chart-timeseries"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Model Distribution</h2>
+                  <p class="panel-sub">Click any slice or model row to cross-filter.</p>
+                </div>
+              </div>
+              <div class="donut-layout">
+                <div class="chart-host" id="chart-models-donut"></div>
+                <div class="model-legend" id="chart-models-list"></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="chart-grid-secondary">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Usage by Project</h2>
+                  <p class="panel-sub">Click a project bar to isolate its timeline, models, and sessions.</p>
+                </div>
+              </div>
+              <div class="chart-host" id="chart-projects"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Cache Efficiency &amp; Tier Offload</h2>
+                  <p class="panel-sub">Click a tier (Frontier / Balanced / Fast) to inspect its footprint.</p>
+                </div>
+              </div>
+              <div class="chart-host" id="chart-tiers"></div>
+            </article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Cross-Filtered Sessions</h2>
+                <p class="panel-sub" id="sessions-table-sub">Showing sessions matching active filters.</p>
+              </div>
+              <input type="search" id="session-search" class="search-input" placeholder="Search project, model, or session ID…" aria-label="Search sessions" />
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Session token telemetry">
+              <table class="data-table" id="sessions-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Project</th>
+                    <th scope="col">Harness / Kind</th>
+                    <th scope="col">Primary Model</th>
+                    <th scope="col" class="num">Total Tokens</th>
+                    <th scope="col" class="num">Cache Hit</th>
+                    <th scope="col" class="num">Calls</th>
+                    <th scope="col">Memory Gate</th>
+                  </tr>
+                </thead>
+                <tbody id="sessions-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 2: AI-MEMORY STUDIO -->
+        <section class="view-pane" id="view-memory" data-view-pane="memory" hidden>
+          <div class="kpi-grid" id="memory-kpis"></div>
+
+          <div class="memory-grid-top">
+            <article class="panel panel-graph">
+              <div class="panel-head">
+                <div>
+                  <h2>Knowledge Graph (Projects ↔ Wiki Pages ↔ Tags)</h2>
+                  <p class="panel-sub">Hover to trace relationships. Click a page node to read it, or a project/tag node to filter the wiki.</p>
+                </div>
+                <div class="legend-inline">
+                  <span class="leg-item"><i class="swatch sw-cobalt"></i>Project</span>
+                  <span class="leg-item"><i class="swatch sw-emerald"></i>Distilled (Semantic)</span>
+                  <span class="leg-item"><i class="swatch sw-amber"></i>Session (Episodic)</span>
+                  <span class="leg-item"><i class="swatch sw-steel"></i>Tag / Entity</span>
+                </div>
+              </div>
+              <div class="chart-host graph-host" id="chart-memory-graph"></div>
+            </article>
+
+            <div class="memory-side-stack">
+              <article class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Ingestion &amp; Indexing Pipeline</h2>
+                    <p class="panel-sub">How hook events flow through policy filtering, FTS5, and local 384d embeddings.</p>
+                  </div>
+                </div>
+                <div class="chart-host" id="chart-memory-funnel"></div>
+              </article>
+
+              <article class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>SQLite Storage, Spool &amp; Runtime</h2>
+                    <p class="panel-sub">Live server posture and safe maintenance.</p>
+                  </div>
+                  <button type="button" class="btn-primary-sm" id="btn-open-compact">Compact SQLite</button>
+                </div>
+                <div id="memory-attributes" class="attr-list"></div>
+              </article>
+            </div>
+          </div>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Wiki Pages Explorer</h2>
+                <p class="panel-sub" id="wiki-sub">Click any row to inspect the stored Markdown page.</p>
+              </div>
+              <div class="inline-controls">
+                <div class="segmented" role="group" aria-label="Wiki tier filter" id="wiki-tier-group">
+                  <button type="button" data-tier="all" aria-pressed="true">All</button>
+                  <button type="button" data-tier="semantic" aria-pressed="false">Distilled</button>
+                  <button type="button" data-tier="episodic" aria-pressed="false">Sessions</button>
+                </div>
+                <input type="search" id="wiki-search" class="search-input" placeholder="Search title, tag, project, or UUID…" aria-label="Search wiki pages" />
+              </div>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="ai-memory wiki pages">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Title</th>
+                    <th scope="col">Project</th>
+                    <th scope="col">Tier / Kind</th>
+                    <th scope="col">Tags</th>
+                    <th scope="col" class="num">Words</th>
+                    <th scope="col">Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="wiki-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 3: ENVIRONMENT & STACK -->
+        <section class="view-pane" id="view-environment" data-view-pane="environment" hidden>
+          <div class="kpi-grid" id="env-kpis"></div>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>CLI &amp; Runtime Toolchain</h2>
+                <p class="panel-sub">Fast local binaries that catch errors in milliseconds at 0 AI tokens.</p>
+              </div>
+            </div>
+            <div class="toolchain-grid" id="toolchain-grid"></div>
+          </article>
+
+          <div class="chart-grid-secondary">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Installed Plugins &amp; Zero-Token Slash Discipline</h2>
+                  <p class="panel-sub">Slash-only skills cost 0 fixed tokens/turn until explicitly invoked.</p>
+                </div>
+              </div>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Installed plugins">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Plugin</th>
+                      <th scope="col">Harness</th>
+                      <th scope="col" class="num">Total Skills</th>
+                      <th scope="col" class="num">Slash-Only (0 tok)</th>
+                      <th scope="col" class="num">Hooks</th>
+                    </tr>
+                  </thead>
+                  <tbody id="plugins-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Global Rules &amp; Deterministic Hooks</h2>
+                  <p class="panel-sub">Always-on prompt footprint alongside 0-token runtime guardrails.</p>
+                </div>
+              </div>
+              <div id="rules-hooks-host" class="stack-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW 4: DISK & RETENTION -->
+        <section class="view-pane" id="view-disk" data-view-pane="disk" hidden>
+          <div class="kpi-grid" id="disk-kpis"></div>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Distill-Before-Delete Inventory</h2>
+                <p class="panel-sub">Run a read-only scan of caches, stale build artifacts, and session memory gate coverage. No files are ever deleted from the UI.</p>
+              </div>
+              <button type="button" class="btn-primary-sm" id="btn-disk-scan">Run Read-Only Scan</button>
+            </div>
+            <div id="disk-inventory-host" class="disk-result-host">
+              <p class="empty-hint">Click <strong>Run Read-Only Scan</strong> to run <code>ai-clean-all.ps1 -Json</code> (dry-run only, 0 AI tokens) and inspect reclaimable Tier A caches alongside Tier B session gates.</p>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Floating Interactive Chart Tooltip -->
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+  <!-- Native Modal Dialog: Wiki Page Reader -->
+  <dialog id="wiki-dialog" class="modal-dialog modal-wide" closedby="any" aria-labelledby="wiki-dialog-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="wiki-dialog-title" class="dialog-title">Wiki Page</h1>
+        <p class="dialog-sub mono" id="wiki-dialog-path"></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn-secondary" autofocus>Close</button>
+      </form>
+    </div>
+    <pre class="wiki-pre" id="wiki-dialog-body"></pre>
+  </dialog>
+
+  <!-- Native Modal Dialog: Safe SQLite Compaction Confirmation -->
+  <dialog id="compact-dialog" class="modal-dialog" closedby="any" aria-labelledby="compact-dialog-title">
+    <h1 id="compact-dialog-title" class="dialog-title">Compact ai-memory SQLite database?</h1>
+    <p class="dialog-copy">
+      This runs <code>ai-memory compact --confirm</code> to rebuild FTS5 indexes and reclaim free SQLite pages.
+      <strong>Zero memory pages or observations are deleted.</strong> Writes pause briefly during VACUUM.
+    </p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn-secondary" autofocus>Cancel</button>
+      <button type="submit" value="confirm" class="btn-primary">Run Compact</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

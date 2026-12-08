@@ -95,9 +95,19 @@ Before declaring setup complete, run:
 node plugins/ai-jail-guard/scripts/test-guard.mjs
 node plugins/auto-pilot/scripts/test-autopilot.mjs
 node scripts/test-cleanup-pipeline.mjs
+node hub/test-hub.mjs
 ```
 
 Also verify any installed hooks execute cleanly with a quick synthetic stdin check (`echo '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"README.md"}}' | node <path-to-guard.mjs>`).
+
+### Optional Visual Tour — Launch the Central Control Hub
+
+Once tests pass, offer to launch the zero-dependency Control Hub so the user can visually inspect their token consumption, model mix, `ai-memory` Knowledge Graph, plugins, and toolchain right in their browser:
+
+```bash
+node hub/server.mjs          # Live local telemetry -> http://127.0.0.1:49390
+node hub/server.mjs --demo   # Safe synthetic preview
+```
 
 Report back to the user in plain language:
 - Exact list of files created/modified (and backup file paths).
