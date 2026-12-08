@@ -1,0 +1,21 @@
+# Project-level ai-memory configuration (drop in repo root).
+# Excludes generated build artifacts, lockfiles, and sensitive files from automatic capture.
+
+[capture]
+ignore_paths = [
+  "node_modules/**",
+  ".venv/**",
+  "venv/**",
+  "dist/**",
+  "build/**",
+  ".next/**",
+  "coverage/**",
+  "*.lock",
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "uv.lock",
+  ".env",
+  ".env.*",
+  "*.pem",
+  "*.key"
+]

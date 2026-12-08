@@ -1,0 +1,32 @@
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Secrets & local configs
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies & build caches
+node_modules/
+.venv/
+venv/
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+coverage/
+
+# Temporary AI / agent artifacts
+.hallmark/
+unslop-story/
+.clonedeps/
+.worktrees/
+*.log
+*.tmp

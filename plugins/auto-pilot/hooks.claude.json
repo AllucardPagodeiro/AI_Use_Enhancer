@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"<PATH_TO_AI_USE_ENHANCER>/plugins/auto-pilot/scripts/autopilot.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"<PATH_TO_AI_USE_ENHANCER>/plugins/auto-pilot/scripts/autopilot.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

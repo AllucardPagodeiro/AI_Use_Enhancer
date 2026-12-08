@@ -1,0 +1,16 @@
+{
+  "ai-jail-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"<PATH_TO_AI_USE_ENHANCER>/plugins/ai-jail-guard/scripts/guard.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

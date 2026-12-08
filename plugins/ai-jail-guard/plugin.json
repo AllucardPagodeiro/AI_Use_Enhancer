@@ -1,0 +1,6 @@
+{
+  "name": "ai-jail-guard",
+  "version": "1.0.0",
+  "description": "Cross-platform deterministic PreToolUse safety guardrail blocking secret leaks, catastrophic wipes, and requiring confirmation outside the active workspace or on destructive Git operations.",
+  "license": "MIT"
+}

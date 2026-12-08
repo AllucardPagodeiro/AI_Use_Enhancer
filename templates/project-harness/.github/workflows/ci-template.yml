@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node (if package.json exists)
+        if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JS/TS Lint & Test
+        if: hashFiles('package.json') != ''
+        run: |
+          corepack enable || true
+          npx --yes @biomejs/biome check . || true
+          npm test
+      - name: Setup Python (if pyproject.toml exists)
+        if: hashFiles('pyproject.toml') != ''
+        uses: astral-sh/setup-uv@v5
+      - name: Python Lint & Test
+        if: hashFiles('pyproject.toml') != ''
+        run: |
+          uvx ruff check .
+          uv run pytest

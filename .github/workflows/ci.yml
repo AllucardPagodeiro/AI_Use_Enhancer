@@ -1,0 +1,35 @@
+name: Verify AI_Use_Enhancer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run ai-jail-guard tests (Claude Code + Antigravity)
+        run: node plugins/ai-jail-guard/scripts/test-guard.mjs
+      - name: Run auto-pilot tests (Claude Code + Antigravity)
+        run: node plugins/auto-pilot/scripts/test-autopilot.mjs
+      - name: Run cleanup & digest pipeline tests
+        run: node scripts/test-cleanup-pipeline.mjs
+
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run full Windows test suite (including PowerShell ai-clean-all.ps1)
+        shell: pwsh
+        run: |
+          node plugins/ai-jail-guard/scripts/test-guard.mjs
+          node plugins/auto-pilot/scripts/test-autopilot.mjs
+          node scripts/test-cleanup-pipeline.mjs

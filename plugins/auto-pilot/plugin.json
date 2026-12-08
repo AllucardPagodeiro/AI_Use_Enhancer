@@ -1,0 +1,6 @@
+{
+  "name": "auto-pilot",
+  "version": "1.0.0",
+  "description": "Cross-platform deterministic lifecycle watchdog that suggests /compact on long chats and offers the starter project harness on bare code repositories.",
+  "license": "MIT"
+}

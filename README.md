@@ -1,0 +1,108 @@
+# AI_Use_Enhancer
+
+> **Turn any AI coding setup (Claude Code, Claude Cowork, Google Antigravity, Cursor, Codex, Gemini CLI) into a fast, safe, token-efficient engineering environment — even if you are not a software engineer.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+`AI_Use_Enhancer` is a portable, open-source library of **rules, deterministic hooks, project templates, zero-AI-first maintenance scripts, and a curated skill catalog**. Instead of memorizing playbooks or wasting expensive model tokens on repetitive tasks, you give this repository to your AI assistant once and let it adapt the best pieces to your computer, OS, and AI tool.
+
+---
+
+## Quick Start (30 seconds — No Coding Required)
+
+Open **Claude Code**, **Claude Cowork**, **Google Antigravity**, **Cursor**, or **Codex** and paste this prompt:
+
+```text
+Inspect https://github.com/AllucardPagodeiro/AI_Use_Enhancer (clone it locally if needed)
+and follow AGENT_INSTALL.md step by step.
+Detect my operating system and AI tool first, explain the options in plain language,
+ask my preferences before changing anything, back up any existing config before editing,
+and run the included self-tests to verify everything works.
+```
+
+> ### Guia Rápido em Português (pt-BR)
+>
+> Não precisa ser programador para usar este kit. Abra o **Claude Code**, **Claude Cowork**, **Antigravity** ou **Cursor** e cole exatamente este pedido:
+>
+> ```text
+> Analise o repositório https://github.com/AllucardPagodeiro/AI_Use_Enhancer (clone localmente se necessário)
+> e siga o arquivo AGENT_INSTALL.md passo a passo.
+> Detecte meu sistema operacional e qual ferramenta de IA estou usando, explique as opções em linguagem
+> simples, pergunte minhas preferências antes de alterar qualquer arquivo, faça backup antes de editar
+> e rode os testes inclusos para confirmar que tudo funcionou.
+> ```
+
+---
+
+## Why This Exists (The 5 Core Problems It Solves)
+
+| Everyday Problem with AI Coding | How `AI_Use_Enhancer` Fixes It | Token Cost |
+| :--- | :--- | :---: |
+| **Vague prompt → AI writes 500 wrong lines** | **Pre-Flight Auto-Triage** ([rules/universal-orchestration.md](rules/universal-orchestration.md)) makes the AI ask focused clarifying questions *before* writing code. | Saves ~60–80% rework |
+| **Expensive model wasted on mechanical tasks** | **Automatic Model Routing** sends broad searches & mechanical edits to fast/cheap tiers (**Haiku** in Claude Code, **Hydrogen/Flash** in Antigravity), saving **Opus/Sonnet/Neon** for architecture & hard bugs. | Cuts routine spend dramatically |
+| **Long chats silently get slow, dumb & costly** | **[plugins/auto-pilot/](plugins/auto-pilot/)** monitors session length locally and reminds you to run `/compact` at **0 AI tokens**. | **0 tokens** |
+| **AI accidentally touches secrets or runs risky commands** | **[plugins/ai-jail-guard/](plugins/ai-jail-guard/)** runs a local `PreToolUse` guardrail blocking SSH/AWS/recovery-code reads and requiring confirmation outside your project or on destructive Git commands. | **0 tokens** (~40 ms) |
+| **AI caches & old sessions eat gigabytes of disk** | **Zero-AI-First Cleanup** ([scripts/ai-clean-all.ps1](scripts/ai-clean-all.ps1) + [scripts/extract-session-digest.mjs](scripts/extract-session-digest.mjs)) cleans caches at 0 tokens and enforces a **Distill-Before-Delete** gate so valuable knowledge is summarized into memory before old logs are ever removed. | **0 tokens** (Tier A + triage) |
+
+---
+
+## Multi-Harness Compatibility
+
+| Component | Claude Code & Cowork | Google Antigravity | Cursor / Codex / Gemini CLI | OS Support |
+| :--- | :---: | :---: | :---: | :---: |
+| **`AGENT_INSTALL.md` auto-onboarding** | Native | Native | Native | Win / macOS / Linux |
+| **Universal Rules (`CLAUDE.md` / `AGENTS.md`)** | Native (`~/.claude/CLAUDE.md`) | Native (`~/.gemini/config/rules/`) | Native | Win / macOS / Linux |
+| **`plugins/ai-jail-guard` (`PreToolUse`)** | Native (`hooks.claude.json`) | Native (`hooks.antigravity.json`) | Adaptable | Win / macOS / Linux |
+| **`plugins/auto-pilot` (context + harness)** | Native (`hooks.claude.json`) | Native (`hooks.antigravity.json`) | Adaptable | Win / macOS / Linux |
+| **`templates/project-harness/` (`verify-edit`)** | Native | Native | Native | Win / macOS / Linux |
+| **`scripts/extract-session-digest.mjs`** | Supports `~/.claude/projects` | Supports `~/.gemini/antigravity/brain` | Extensible | Win / macOS / Linux |
+| **`scripts/ai-clean-all.ps1`** | Windows (PowerShell 7+) | Windows (PowerShell 7+) | Windows (PowerShell 7+) | Windows |
+
+---
+
+## Repository Map
+
+```text
+AI_Use_Enhancer/
+├── AGENT_INSTALL.md                  # Safe, step-by-step protocol any AI follows to adapt this kit to your PC
+├── rules/                            # Drop-in global orchestration rules (CLAUDE.md, AGENTS.md, universal)
+├── plugins/
+│   ├── ai-jail-guard/                # Deterministic PreToolUse safety guardrail (Claude Code + Antigravity)
+│   └── auto-pilot/                   # Zero-token /compact watchdog & missing-harness detector
+├── skills/
+│   ├── CATALOG.md                    # Curated catalog of top open-source skills/tools with upstream links
+│   └── disk-cleanup/SKILL.md         # Zero-AI-first disk cleanup + Distill-Before-Delete workflow
+├── templates/project-harness/        # Copy-ready starter kit for any new Web/TS or Python project
+├── scripts/
+│   ├── ai-clean-all.ps1              # Read-only-first Windows disk cleaner with hardened memory gate
+│   ├── extract-session-digest.mjs    # Zero-AI streaming session triager & ~3 KB pre-digester (Claude + Antigravity)
+│   ├── test-cleanup-pipeline.mjs     # Isolated automated test suite (touches zero real user data)
+│   └── bootstrap-windows.ps1         # Idempotent Windows CLI toolchain installer (winget + uv/ruff/biome/gh)
+└── docs/
+    ├── claude-code-and-cowork-guide.md  # Friendly guide specifically for Claude Code & Cowork users
+    ├── token-optimization-playbook.md   # Deep playbook on model routing, /compact, hooks & Lazy MCP
+    ├── architecture-and-concepts.md     # Visual architecture + plain-English glossary for beginners
+    └── security-and-safety.md           # Practical OpSec checklist for safe AI coding
+```
+
+---
+
+## Verify Everything Locally (Zero Side Effects)
+
+All included hooks and cleanup scripts ship with isolated self-tests that run in temporary folders and never touch your personal files:
+
+```bash
+node plugins/ai-jail-guard/scripts/test-guard.mjs
+node plugins/auto-pilot/scripts/test-autopilot.mjs
+node scripts/test-cleanup-pipeline.mjs
+```
+
+---
+
+## Credits & Upstream Ecosystem
+
+This repository contains 100% original orchestration rules, dual-harness hooks, templates, and documentation inspired by and curated alongside outstanding open-source projects — see [skills/CATALOG.md](skills/CATALOG.md) for direct upstream links, licenses, and official installation commands (including `ai-memory`, `ponytail`, `mattpocock-skills`, `modern-web-guidance`, `hallmark`, `impeccable`, `unslop`, `cli/cli`, `akitaonrails/my-skills`, and `cargo-clean-all`).
+
+## License
+
+[MIT](LICENSE)
