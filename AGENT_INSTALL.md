@@ -102,11 +102,16 @@ Also verify any installed hooks execute cleanly with a quick synthetic stdin che
 
 ### Optional Visual Tour — Launch the Central Control Hub
 
-Once tests pass, offer to launch the zero-dependency Control Hub so the user can visually inspect their token consumption, model mix, `ai-memory` Knowledge Graph, plugins, and toolchain right in their browser:
+Once tests pass, offer to launch the zero-dependency Control Hub so the user can visually inspect their token consumption, daily USD/BRL costs, optimization savings, `ai-memory` Knowledge Graph, plugins, and toolchain right in their browser (with an **EN / PT-BR** switch and didactic `(i)` tooltips on every metric):
+
+```powershell
+# Windows: double-click hub.cmd or run:
+.\hub            # .\hub -Stop to shut down | .\hub -Demo for synthetic preview
+```
 
 ```bash
-node hub/server.mjs          # Live local telemetry -> http://127.0.0.1:49390
-node hub/server.mjs --demo   # Safe synthetic preview
+# macOS / Linux:
+./hub.sh         # ./hub.sh --stop to shut down | ./hub.sh --demo for synthetic preview
 ```
 
 Report back to the user in plain language:

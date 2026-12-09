@@ -34,27 +34,36 @@ and run the included self-tests to verify everything works.
 
 ---
 
-## Central Control Hub (Local Observability + `ai-memory` Studio)
+## Central Control Hub (Local Observability, Daily Costs & `ai-memory` Studio)
 
-Launch a **zero-dependency** local dashboard (`node hub/server.mjs` -> `http://127.0.0.1:49390`) that reads real token telemetry across **Google Antigravity** and **Claude Code / Cowork**, cross-filters every chart on click (`Period × Metric × Harness × Project × Model × Tier × Day`), and visualizes your live **`ai-memory`** Knowledge Graph, ingestion noise-drop funnel, SQLite storage posture, CLI toolchain, plugins, and retention health — with Dark/Light mode and zero cloud uploads.
+Launch a **zero-dependency** local dashboard (`http://127.0.0.1:49390`) that reads real token telemetry across **Google Antigravity** and **Claude Code / Cowork**, calculates **daily-quoted USD & BRL costs** (live OpenRouter + Frankfurter ECB rates with 24h cache & inline overrides), measures **tokens & money saved by optimization**, explains every metric via plain-language **`(i)` hover/click buttons (EN / PT-BR)**, and visualizes your live **`ai-memory`** Knowledge Graph — with Dark/Light mode and zero telemetry uploads.
+
+```powershell
+# Windows (double-click hub.cmd or run in terminal)
+.\hub             # Starts in background (or reuses active server) and opens browser
+.\hub -Stop       # Stops cleanly
+.\hub -Demo       # Anonymized synthetic showcase mode (zero personal data)
+```
 
 ```bash
-# Live telemetry from your own machine (Node.js 18+, zero npm install)
-node hub/server.mjs
-
-# Try instantly with anonymized synthetic data (safe for demos & screenshots)
+# macOS / Linux (or any OS via Node.js 18+, zero npm install)
+./hub.sh          # ./hub.sh --stop | ./hub.sh --demo
 node hub/server.mjs --demo
 ```
 
-### Interactive Token & Model Telemetry (`--demo` preview)
+### Interactive Token Telemetry & Optimization Savings (`--demo` preview)
 
 ![AI_Use_Enhancer Control Hub — Tokens & Overview](docs/assets/hub-overview.png)
+
+### Daily-Quoted Costs (`USD` / `BRL`) & Savings Breakdown (`--demo` preview)
+
+![AI_Use_Enhancer Control Hub — Costs & Savings](docs/assets/hub-costs.png)
 
 ### Live `ai-memory` Studio & Knowledge Graph (`--demo` preview)
 
 ![AI_Use_Enhancer Control Hub — ai-memory Studio](docs/assets/hub-ai-memory.png)
 
-> See [hub/README.md](hub/README.md) for CLI flags (`--port`, `--demo`, `--json-snapshot`), deep links (`#overview`, `#memory`, `#environment`, `#disk`), and the loopback-only security model.
+> See [hub/README.md](hub/README.md) for CLI flags (`--port`, `--demo`, `--json-snapshot`), deep links (`#overview`, `#costs`, `#memory`, `#environment`, `#disk`), and the loopback-only security model.
 
 ---
 
@@ -90,12 +99,14 @@ node hub/server.mjs --demo
 ```text
 AI_Use_Enhancer/
 ├── AGENT_INSTALL.md                  # Safe, step-by-step protocol any AI follows to adapt this kit to your PC
-├── hub/                              # Zero-dependency Central Control Hub (live telemetry + ai-memory Studio + --demo)
+├── hub.cmd / hub.sh                  # One-click / one-word background start & stop launchers (Win / macOS / Linux)
+├── hub/                              # Zero-dependency Central Control Hub (tokens, daily USD/BRL costs & ai-memory Studio)
 │   ├── server.mjs                    # Loopback-only HTTP server with Host/Origin/CSRF guards
 │   ├── collector.mjs                 # Streams Antigravity + Claude Code logs, ai-memory, toolchain & hooks
+│   ├── pricing.mjs                   # Daily OpenRouter token prices + Frankfurter USD->BRL FX (24h local cache)
 │   ├── demo-data.mjs                 # Anonymized synthetic dataset for safe --demo previews
-│   ├── test-hub.mjs                  # Isolated automated Hub API, security & collector test suite
-│   └── public/                       # Interactive SVG charts, Knowledge Graph, Dark/Light Operate-mode UI
+│   ├── test-hub.mjs                  # Isolated automated Hub API, pricing, security & collector test suite
+│   └── public/                       # Bilingual EN/PT-BR UI, didactic (i) tooltips, SVG charts & Knowledge Graph
 ├── rules/                            # Drop-in global orchestration rules (CLAUDE.md, AGENTS.md, universal)
 ├── plugins/
 │   ├── ai-jail-guard/                # Deterministic PreToolUse safety guardrail (Claude Code + Antigravity)

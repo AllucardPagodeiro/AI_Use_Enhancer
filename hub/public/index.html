@@ -26,28 +26,33 @@
         </svg>
         <div class="brand-text">
           <span class="brand-title">AI_Use_Enhancer</span>
-          <span class="brand-sub">Control Hub</span>
+          <span class="brand-sub" data-i18n="brand_sub">Control Hub</span>
         </div>
       </div>
 
       <nav class="nav-list">
         <button type="button" class="nav-item" data-view="overview" aria-current="page">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3 13h8V3H3v10Zm10 8h8V11h-8v10ZM3 21h8v-6H3v6Zm10-18v6h8V3h-8Z" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linejoin="round"/></svg>
-          <span>Tokens &amp; Overview</span>
+          <span data-i18n="nav_overview">Tokens &amp; Overview</span>
+        </button>
+        <button type="button" class="nav-item" data-view="costs">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span data-i18n="nav_costs">Costs &amp; Savings</span>
+          <span class="nav-badge" id="nav-costs-badge">-</span>
         </button>
         <button type="button" class="nav-item" data-view="memory">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="6" cy="6" r="2.5" stroke="currentColor" stroke-width="1.75" fill="none"/><circle cx="18" cy="6" r="2.5" stroke="currentColor" stroke-width="1.75" fill="none"/><circle cx="12" cy="18" r="2.5" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M8.2 7.2 11 15.6M15.8 7.2 13 15.6M8.5 6h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <span>ai-memory Studio</span>
-          <span class="nav-badge" id="nav-memory-badge">—</span>
+          <span data-i18n="nav_memory">ai-memory Studio</span>
+          <span class="nav-badge" id="nav-memory-badge">-</span>
         </button>
         <button type="button" class="nav-item" data-view="environment">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="18" cy="18" r="2" stroke="currentColor" stroke-width="1.75" fill="none"/></svg>
-          <span>Environment &amp; Stack</span>
-          <span class="nav-badge" id="nav-tools-badge">—</span>
+          <span data-i18n="nav_environment">Environment &amp; Stack</span>
+          <span class="nav-badge" id="nav-tools-badge">-</span>
         </button>
         <button type="button" class="nav-item" data-view="disk">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" stroke="currentColor" stroke-width="1.75" fill="none"/></svg>
-          <span>Disk &amp; Retention</span>
+          <span data-i18n="nav_disk">Disk &amp; Retention</span>
         </button>
       </nav>
 
@@ -56,8 +61,8 @@
           <span class="status-dot" id="hub-mode-dot"></span>
           <span id="hub-mode-label">Loading telemetry…</span>
         </div>
-        <div class="meta-line" id="hub-host-meta">—</div>
-        <div class="meta-line" id="hub-updated-at">—</div>
+        <div class="meta-line" id="hub-host-meta">-</div>
+        <div class="meta-line" id="hub-updated-at">-</div>
       </div>
     </aside>
 
@@ -76,27 +81,32 @@
             <button type="button" data-period="1" aria-pressed="false">24h</button>
             <button type="button" data-period="7" aria-pressed="false">7d</button>
             <button type="button" data-period="30" aria-pressed="false">30d</button>
-            <button type="button" data-period="all" aria-pressed="true">All</button>
+            <button type="button" data-period="all" aria-pressed="true" data-i18n="period_all">All</button>
           </div>
 
           <div class="segmented" role="group" aria-label="Metric display mode" id="metric-group">
-            <button type="button" data-metric="total" aria-pressed="true">Total</button>
-            <button type="button" data-metric="active" aria-pressed="false">Active</button>
-            <button type="button" data-metric="steps" aria-pressed="false">Calls</button>
+            <button type="button" data-metric="total" aria-pressed="true" data-i18n="metric_total">Total</button>
+            <button type="button" data-metric="active" aria-pressed="false" data-i18n="metric_active">Active</button>
+            <button type="button" data-metric="steps" aria-pressed="false" data-i18n="metric_calls">Calls</button>
           </div>
 
           <select id="harness-select" class="select-ctrl" aria-label="Filter by AI harness">
-            <option value="all">All Harnesses</option>
+            <option value="all" data-i18n="harness_all">All Harnesses</option>
             <option value="antigravity">Antigravity</option>
             <option value="claude">Claude Code</option>
           </select>
 
-          <button type="button" class="btn-secondary" id="btn-refresh" title="Reload live telemetry">
+          <div class="segmented" role="group" aria-label="Language" id="lang-group">
+            <button type="button" data-lang="pt" aria-pressed="false">PT</button>
+            <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          </div>
+
+          <button type="button" class="btn-secondary" id="btn-refresh">
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Refresh</span>
+            <span data-i18n="btn_refresh">Refresh</span>
           </button>
 
-          <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle color theme" title="Toggle Light / Dark theme">
+          <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle color theme">
             <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.75" fill="none"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
             <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linejoin="round"/></svg>
           </button>
@@ -105,9 +115,9 @@
 
       <!-- Active Cross-Filter Strip -->
       <div class="filter-strip" id="filter-strip" hidden aria-live="polite">
-        <span class="filter-strip-label">Active cross-filters:</span>
+        <span class="filter-strip-label" data-i18n="filters_label">Active cross-filters:</span>
         <div class="filter-chips" id="filter-chips"></div>
-        <button type="button" class="link-btn" id="btn-clear-filters">Reset all</button>
+        <button type="button" class="link-btn" id="btn-clear-filters" data-i18n="btn_reset_filters">Reset all</button>
       </div>
 
       <!-- Status Toast / Action Banner -->
@@ -116,14 +126,17 @@
       <main class="workspace" id="workspace">
         <!-- VIEW 1: OVERVIEW & TOKENS -->
         <section class="view-pane" id="view-overview" data-view-pane="overview">
-          <div class="kpi-grid" id="overview-kpis"></div>
+          <div class="kpi-grid kpi-grid-5" id="overview-kpis"></div>
 
           <div class="chart-grid-primary">
             <article class="panel panel-wide">
               <div class="panel-head">
                 <div>
-                  <h2>Token Consumption Over Time</h2>
-                  <p class="panel-sub">Click any date bar to cross-filter models, projects, and sessions.</p>
+                  <div class="title-with-info">
+                    <h2 data-i18n="ov_ts_title">Token Consumption Over Time</h2>
+                    <button type="button" class="info-btn" data-info="chart_timeseries" aria-label="About token consumption over time" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="ov_ts_sub">Click any date bar to cross-filter models, projects, costs, and sessions.</p>
                 </div>
                 <div class="legend-inline" id="timeseries-legend"></div>
               </div>
@@ -133,8 +146,11 @@
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>Model Distribution</h2>
-                  <p class="panel-sub">Click any slice or model row to cross-filter.</p>
+                  <div class="title-with-info">
+                    <h2 data-i18n="ov_models_title">Model Distribution</h2>
+                    <button type="button" class="info-btn" data-info="chart_models" aria-label="About model distribution" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="ov_models_sub">Click any slice or model row to cross-filter.</p>
                 </div>
               </div>
               <div class="donut-layout">
@@ -148,8 +164,11 @@
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>Usage by Project</h2>
-                  <p class="panel-sub">Click a project bar to isolate its timeline, models, and sessions.</p>
+                  <div class="title-with-info">
+                    <h2 data-i18n="ov_projects_title">Usage by Project</h2>
+                    <button type="button" class="info-btn" data-info="chart_projects" aria-label="About usage by project" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="ov_projects_sub">Click a project bar to isolate its timeline, costs, models, and sessions.</p>
                 </div>
               </div>
               <div class="chart-host" id="chart-projects"></div>
@@ -158,8 +177,11 @@
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>Cache Efficiency &amp; Tier Offload</h2>
-                  <p class="panel-sub">Click a tier (Frontier / Balanced / Fast) to inspect its footprint.</p>
+                  <div class="title-with-info">
+                    <h2 data-i18n="ov_tiers_title">Cache Efficiency &amp; Tier Offload</h2>
+                    <button type="button" class="info-btn" data-info="chart_tiers" aria-label="About cache efficiency and tier offload" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="ov_tiers_sub">Click a tier (Frontier / Balanced / Fast) to inspect its footprint.</p>
                 </div>
               </div>
               <div class="chart-host" id="chart-tiers"></div>
@@ -169,23 +191,26 @@
           <article class="panel">
             <div class="panel-head">
               <div>
-                <h2>Cross-Filtered Sessions</h2>
+                <div class="title-with-info">
+                  <h2 data-i18n="ov_sessions_title">Cross-Filtered Sessions</h2>
+                  <button type="button" class="info-btn" data-info="table_sessions" aria-label="About cross-filtered sessions" aria-expanded="false">i</button>
+                </div>
                 <p class="panel-sub" id="sessions-table-sub">Showing sessions matching active filters.</p>
               </div>
-              <input type="search" id="session-search" class="search-input" placeholder="Search project, model, or session ID…" aria-label="Search sessions" />
+              <input type="search" id="session-search" class="search-input" data-i18n-placeholder="ov_sessions_search" placeholder="Search project, model, or session ID…" aria-label="Search sessions" />
             </div>
             <div class="table-wrapper" tabindex="0" role="region" aria-label="Session token telemetry">
               <table class="data-table" id="sessions-table">
                 <thead>
                   <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Project</th>
-                    <th scope="col">Harness / Kind</th>
-                    <th scope="col">Primary Model</th>
-                    <th scope="col" class="num">Total Tokens</th>
-                    <th scope="col" class="num">Cache Hit</th>
-                    <th scope="col" class="num">Calls</th>
-                    <th scope="col">Memory Gate</th>
+                    <th scope="col" data-i18n="th_date">Date</th>
+                    <th scope="col" data-i18n="th_project">Project</th>
+                    <th scope="col" data-i18n="th_harness">Harness / Kind</th>
+                    <th scope="col" data-i18n="th_model">Primary Model</th>
+                    <th scope="col" class="num" data-i18n="th_active">Active Tok</th>
+                    <th scope="col" class="num" data-i18n="th_cache">Cache Hit</th>
+                    <th scope="col" class="num" data-i18n="th_steps">Calls</th>
+                    <th scope="col" data-i18n="th_memory">Memory</th>
                   </tr>
                 </thead>
                 <tbody id="sessions-tbody"></tbody>
@@ -194,7 +219,117 @@
           </article>
         </section>
 
-        <!-- VIEW 2: AI-MEMORY STUDIO -->
+        <!-- VIEW 2: COSTS & SAVINGS (DAILY QUOTES IN USD & BRL) -->
+        <section class="view-pane" id="view-costs" data-view-pane="costs" hidden>
+          <div class="costs-toolbar">
+            <div class="inline-controls">
+              <div class="segmented" role="group" aria-label="Display currency" id="currency-group">
+                <button type="button" data-currency="BRL" aria-pressed="false">BRL (R$)</button>
+                <button type="button" data-currency="USD" aria-pressed="false">USD ($)</button>
+              </div>
+              <label class="fx-field">
+                <span data-i18n="fx_label">USD → BRL:</span>
+                <input type="number" id="fx-rate-input" class="rate-input" step="0.01" min="0.1" max="50" aria-label="USD to BRL exchange rate" />
+              </label>
+            </div>
+            <div class="inline-controls">
+              <button type="button" class="btn-secondary" id="btn-refresh-rates" data-i18n="btn_refresh_rates">Refresh Daily Quotes</button>
+              <button type="button" class="btn-secondary" id="btn-reset-rates" data-i18n="btn_reset_rates">Reset Overrides</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="costs-kpis"></div>
+
+          <div class="chart-grid-primary">
+            <article class="panel panel-wide">
+              <div class="panel-head">
+                <div>
+                  <div class="title-with-info">
+                    <h2 data-i18n="cost_ts_title">Estimated Spend Over Time</h2>
+                    <button type="button" class="info-btn" data-info="chart_spend_time" aria-label="About estimated spend over time" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="cost_ts_sub">Daily cost in selected currency split by Uncached Input, Cache Read, and Output. Click a day to cross-filter.</p>
+                </div>
+                <div class="legend-inline" id="spend-timeseries-legend"></div>
+              </div>
+              <div class="chart-host" id="chart-spend-timeseries"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="title-with-info">
+                    <h2 data-i18n="cost_models_title">Spend by Model</h2>
+                    <button type="button" class="info-btn" data-info="chart_spend_models" aria-label="About spend by model" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="cost_models_sub">Click any model slice or row to cross-filter spend, tokens, and sessions.</p>
+                </div>
+              </div>
+              <div class="donut-layout">
+                <div class="chart-host" id="chart-spend-donut"></div>
+                <div class="model-legend" id="chart-spend-models-list"></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="chart-grid-secondary">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="title-with-info">
+                    <h2 data-i18n="cost_projects_title">Spend by Project</h2>
+                    <button type="button" class="info-btn" data-info="chart_spend_projects" aria-label="About spend by project" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="cost_projects_sub">Click a project bar to inspect its exact API-equivalent spend.</p>
+                </div>
+              </div>
+              <div class="chart-host" id="chart-spend-projects"></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <div class="title-with-info">
+                    <h2 data-i18n="cost_savings_title">AI_Use_Enhancer Optimization Savings</h2>
+                    <button type="button" class="info-btn" data-info="chart_savings_breakdown" aria-label="About optimization savings breakdown" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="cost_savings_sub">Measurable tokens and API cost avoided by caching, fast-tier routing, zero-token slash skills, and noise filtering.</p>
+                </div>
+              </div>
+              <div class="chart-host" id="chart-savings-breakdown"></div>
+            </article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="title-with-info">
+                  <h2 data-i18n="cost_table_title">Daily Model Pricing &amp; FX Rate</h2>
+                  <button type="button" class="info-btn" data-info="table_pricing" aria-label="About daily model pricing table" aria-expanded="false">i</button>
+                </div>
+                <p class="panel-sub" data-i18n="cost_table_sub">Live daily rates (USD per 1M tokens) + USD→BRL exchange rate. Edit any field to simulate custom pricing.</p>
+              </div>
+              <span class="meta-line" id="pricing-source-meta">-</span>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Editable daily model token pricing">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col" data-i18n="th_rate_model">Model</th>
+                    <th scope="col" data-i18n="th_rate_source">Quote Source</th>
+                    <th scope="col" class="num" data-i18n="th_rate_in">Uncached In / 1M ($)</th>
+                    <th scope="col" class="num" data-i18n="th_rate_cache">Cache Read / 1M ($)</th>
+                    <th scope="col" class="num" data-i18n="th_rate_out">Output / 1M ($)</th>
+                    <th scope="col" class="num" data-i18n="th_rate_spend">Filtered Spend</th>
+                  </tr>
+                </thead>
+                <tbody id="pricing-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 3: AI-MEMORY STUDIO -->
         <section class="view-pane" id="view-memory" data-view-pane="memory" hidden>
           <div class="kpi-grid" id="memory-kpis"></div>
 
@@ -202,8 +337,11 @@
             <article class="panel panel-graph">
               <div class="panel-head">
                 <div>
-                  <h2>Knowledge Graph (Projects ↔ Wiki Pages ↔ Tags)</h2>
-                  <p class="panel-sub">Hover to trace relationships. Click a page node to read it, or a project/tag node to filter the wiki.</p>
+                  <div class="title-with-info">
+                    <h2 data-i18n="mem_graph_title">Knowledge Graph (Projects ↔ Wiki Pages ↔ Tags)</h2>
+                    <button type="button" class="info-btn" data-info="mem_graph" aria-label="About knowledge graph" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="mem_graph_sub">Hover to trace relationships. Click a page node to read it, or a project/tag node to filter the wiki.</p>
                 </div>
                 <div class="legend-inline">
                   <span class="leg-item"><i class="swatch sw-cobalt"></i>Project</span>
@@ -219,8 +357,11 @@
               <article class="panel">
                 <div class="panel-head">
                   <div>
-                    <h2>Ingestion &amp; Indexing Pipeline</h2>
-                    <p class="panel-sub">How hook events flow through policy filtering, FTS5, and local 384d embeddings.</p>
+                    <div class="title-with-info">
+                      <h2 data-i18n="mem_funnel_title">Ingestion &amp; Indexing Pipeline</h2>
+                      <button type="button" class="info-btn" data-info="mem_funnel" aria-label="About ingestion pipeline" aria-expanded="false">i</button>
+                    </div>
+                    <p class="panel-sub" data-i18n="mem_funnel_sub">How hook events flow through policy filtering, FTS5, and local 384d embeddings.</p>
                   </div>
                 </div>
                 <div class="chart-host" id="chart-memory-funnel"></div>
@@ -229,10 +370,13 @@
               <article class="panel">
                 <div class="panel-head">
                   <div>
-                    <h2>SQLite Storage, Spool &amp; Runtime</h2>
-                    <p class="panel-sub">Live server posture and safe maintenance.</p>
+                    <div class="title-with-info">
+                      <h2 data-i18n="mem_runtime_title">SQLite Storage, Spool &amp; Runtime</h2>
+                      <button type="button" class="info-btn" data-info="mem_runtime" aria-label="About SQLite storage and runtime" aria-expanded="false">i</button>
+                    </div>
+                    <p class="panel-sub" data-i18n="mem_runtime_sub">Live server posture and safe maintenance.</p>
                   </div>
-                  <button type="button" class="btn-primary-sm" id="btn-open-compact">Compact SQLite</button>
+                  <button type="button" class="btn-primary-sm" id="btn-open-compact" data-i18n="btn_compact">Compact SQLite</button>
                 </div>
                 <div id="memory-attributes" class="attr-list"></div>
               </article>
@@ -242,28 +386,31 @@
           <article class="panel">
             <div class="panel-head">
               <div>
-                <h2>Wiki Pages Explorer</h2>
-                <p class="panel-sub" id="wiki-sub">Click any row to inspect the stored Markdown page.</p>
+                <div class="title-with-info">
+                  <h2 data-i18n="mem_wiki_title">Wiki Explorer</h2>
+                  <button type="button" class="info-btn" data-info="mem_wiki" aria-label="About wiki explorer" aria-expanded="false">i</button>
+                </div>
+                <p class="panel-sub" id="wiki-sub" data-i18n="mem_wiki_sub">Click any page to read its full Markdown content.</p>
               </div>
               <div class="inline-controls">
                 <div class="segmented" role="group" aria-label="Wiki tier filter" id="wiki-tier-group">
-                  <button type="button" data-tier="all" aria-pressed="true">All</button>
-                  <button type="button" data-tier="semantic" aria-pressed="false">Distilled</button>
-                  <button type="button" data-tier="episodic" aria-pressed="false">Sessions</button>
+                  <button type="button" data-tier="all" aria-pressed="true" data-i18n="tier_all">All</button>
+                  <button type="button" data-tier="semantic" aria-pressed="false" data-i18n="tier_semantic">Distilled</button>
+                  <button type="button" data-tier="episodic" aria-pressed="false" data-i18n="tier_episodic">Sessions</button>
                 </div>
-                <input type="search" id="wiki-search" class="search-input" placeholder="Search title, tag, project, or UUID…" aria-label="Search wiki pages" />
+                <input type="search" id="wiki-search" class="search-input" data-i18n-placeholder="mem_wiki_search" placeholder="Search title, project, or tag…" aria-label="Search wiki pages" />
               </div>
             </div>
             <div class="table-wrapper" tabindex="0" role="region" aria-label="ai-memory wiki pages">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th scope="col">Title</th>
-                    <th scope="col">Project</th>
-                    <th scope="col">Tier / Kind</th>
-                    <th scope="col">Tags</th>
-                    <th scope="col" class="num">Words</th>
-                    <th scope="col">Updated</th>
+                    <th scope="col" data-i18n="th_wiki_title">Title</th>
+                    <th scope="col" data-i18n="th_wiki_project">Project</th>
+                    <th scope="col" data-i18n="th_wiki_tier">Tier / Kind</th>
+                    <th scope="col" data-i18n="th_wiki_tags">Tags</th>
+                    <th scope="col" class="num" data-i18n="th_wiki_words">Words</th>
+                    <th scope="col" data-i18n="th_date">Date</th>
                   </tr>
                 </thead>
                 <tbody id="wiki-tbody"></tbody>
@@ -272,15 +419,18 @@
           </article>
         </section>
 
-        <!-- VIEW 3: ENVIRONMENT & STACK -->
+        <!-- VIEW 4: ENVIRONMENT & STACK -->
         <section class="view-pane" id="view-environment" data-view-pane="environment" hidden>
           <div class="kpi-grid" id="env-kpis"></div>
 
           <article class="panel">
             <div class="panel-head">
               <div>
-                <h2>CLI &amp; Runtime Toolchain</h2>
-                <p class="panel-sub">Fast local binaries that catch errors in milliseconds at 0 AI tokens.</p>
+                <div class="title-with-info">
+                  <h2 data-i18n="env_tools_title">Local CLI Toolchain</h2>
+                  <button type="button" class="info-btn" data-info="env_toolchain" aria-label="About CLI toolchain" aria-expanded="false">i</button>
+                </div>
+                <p class="panel-sub" data-i18n="env_tools_sub">Fast deterministic CLIs invoked by agents instead of slow shell scripts or bloated MCPs.</p>
               </div>
             </div>
             <div class="toolchain-grid" id="toolchain-grid"></div>
@@ -290,19 +440,22 @@
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>Installed Plugins &amp; Zero-Token Slash Discipline</h2>
-                  <p class="panel-sub">Slash-only skills cost 0 fixed tokens/turn until explicitly invoked.</p>
+                  <div class="title-with-info">
+                    <h2 data-i18n="env_plugins_title">Installed Plugins &amp; Skills</h2>
+                    <button type="button" class="info-btn" data-info="env_plugins" aria-label="About installed plugins" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="env_plugins_sub">Slash-only skills (disable-model-invocation: true) cost 0 fixed tokens per turn.</p>
                 </div>
               </div>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Installed plugins">
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th scope="col">Plugin</th>
+                      <th scope="col" data-i18n="th_plugin">Plugin</th>
                       <th scope="col">Harness</th>
-                      <th scope="col" class="num">Total Skills</th>
-                      <th scope="col" class="num">Slash-Only (0 tok)</th>
-                      <th scope="col" class="num">Hooks</th>
+                      <th scope="col" class="num" data-i18n="th_skills">Skills</th>
+                      <th scope="col" class="num" data-i18n="th_slash">Slash-Only (0 tok)</th>
+                      <th scope="col" class="num" data-i18n="th_hooks">Hooks</th>
                     </tr>
                   </thead>
                   <tbody id="plugins-tbody"></tbody>
@@ -313,8 +466,11 @@
             <article class="panel">
               <div class="panel-head">
                 <div>
-                  <h2>Global Rules &amp; Deterministic Hooks</h2>
-                  <p class="panel-sub">Always-on prompt footprint alongside 0-token runtime guardrails.</p>
+                  <div class="title-with-info">
+                    <h2 data-i18n="env_rules_title">Global Rules (Always-On Context)</h2>
+                    <button type="button" class="info-btn" data-info="env_rules" aria-label="About global rules and hooks" aria-expanded="false">i</button>
+                  </div>
+                  <p class="panel-sub" data-i18n="env_hooks_sub">Safety guardrails and automation running outside the LLM.</p>
                 </div>
               </div>
               <div id="rules-hooks-host" class="stack-list"></div>
@@ -322,20 +478,23 @@
           </div>
         </section>
 
-        <!-- VIEW 4: DISK & RETENTION -->
+        <!-- VIEW 5: DISK & RETENTION -->
         <section class="view-pane" id="view-disk" data-view-pane="disk" hidden>
           <div class="kpi-grid" id="disk-kpis"></div>
 
           <article class="panel">
             <div class="panel-head">
               <div>
-                <h2>Distill-Before-Delete Inventory</h2>
-                <p class="panel-sub">Run a read-only scan of caches, stale build artifacts, and session memory gate coverage. No files are ever deleted from the UI.</p>
+                <div class="title-with-info">
+                  <h2 data-i18n="disk_title">Read-Only Disk Inventory (Zero-AI-First)</h2>
+                  <button type="button" class="info-btn" data-info="disk_inventory" aria-label="About disk inventory" aria-expanded="false">i</button>
+                </div>
+                <p class="panel-sub" data-i18n="disk_sub">Runs ai-clean-all.ps1 -Json in strict dry-run mode. Never deletes files from the browser.</p>
               </div>
-              <button type="button" class="btn-primary-sm" id="btn-disk-scan">Run Read-Only Scan</button>
+              <button type="button" class="btn-primary-sm" id="btn-disk-scan" data-i18n="btn_disk_scan">Run Read-Only Inventory</button>
             </div>
             <div id="disk-inventory-host" class="disk-result-host">
-              <p class="empty-hint">Click <strong>Run Read-Only Scan</strong> to run <code>ai-clean-all.ps1 -Json</code> (dry-run only, 0 AI tokens) and inspect reclaimable Tier A caches alongside Tier B session gates.</p>
+              <p class="empty-hint" data-i18n="disk_hint">Click "Run Read-Only Inventory" to scan stale project artifacts, package caches, IDE caches, and pending sessions without modifying any files.</p>
             </div>
           </article>
         </section>
@@ -346,6 +505,9 @@
   <!-- Floating Interactive Chart Tooltip -->
   <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
 
+  <!-- Native Top-Layer Didactic (i) Toggletip Popover (WCAG 1.4.13 hoverable + Escape dismissible) -->
+  <div class="info-popover" id="info-popover" popover="auto" role="tooltip"></div>
+
   <!-- Native Modal Dialog: Wiki Page Reader -->
   <dialog id="wiki-dialog" class="modal-dialog modal-wide" closedby="any" aria-labelledby="wiki-dialog-title">
     <div class="dialog-head">
@@ -354,7 +516,7 @@
         <p class="dialog-sub mono" id="wiki-dialog-path"></p>
       </div>
       <form method="dialog">
-        <button type="submit" class="btn-secondary" autofocus>Close</button>
+        <button type="submit" class="btn-secondary" autofocus data-i18n="btn_close">Close</button>
       </form>
     </div>
     <pre class="wiki-pre" id="wiki-dialog-body"></pre>
@@ -362,14 +524,13 @@
 
   <!-- Native Modal Dialog: Safe SQLite Compaction Confirmation -->
   <dialog id="compact-dialog" class="modal-dialog" closedby="any" aria-labelledby="compact-dialog-title">
-    <h1 id="compact-dialog-title" class="dialog-title">Compact ai-memory SQLite database?</h1>
-    <p class="dialog-copy">
-      This runs <code>ai-memory compact --confirm</code> to rebuild FTS5 indexes and reclaim free SQLite pages.
-      <strong>Zero memory pages or observations are deleted.</strong> Writes pause briefly during VACUUM.
+    <h1 id="compact-dialog-title" class="dialog-title" data-i18n="compact_title">Compact ai-memory SQLite Database?</h1>
+    <p class="dialog-copy" data-i18n="compact_copy">
+      This runs ai-memory compact --confirm to run SQLite VACUUM and reclaim unused freelist pages. It is non-destructive and deletes zero wiki pages or observations.
     </p>
     <form method="dialog" class="dialog-actions">
-      <button type="submit" value="cancel" class="btn-secondary" autofocus>Cancel</button>
-      <button type="submit" value="confirm" class="btn-primary">Run Compact</button>
+      <button type="submit" value="cancel" class="btn-secondary" autofocus data-i18n="btn_cancel">Cancel</button>
+      <button type="submit" value="confirm" class="btn-primary" data-i18n="btn_confirm_compact">Run Compact Now</button>
     </form>
   </dialog>
 

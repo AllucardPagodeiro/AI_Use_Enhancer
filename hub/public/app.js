@@ -10,10 +10,24 @@ import {
   renderMemoryGraph,
   renderTimeSeriesChart,
 } from "./charts.js";
+import { getTip, t } from "./i18n.js";
+
+const STORAGE_LANG = "ai-hub-lang";
+const STORAGE_CURRENCY = "ai-hub-currency";
+const STORAGE_OVERRIDES = "ai-hub-rate-overrides-v1";
+const SLASH_SKILL_TOKENS = 75;
+
+const TIER_FALLBACK_RATES = {
+  Frontier: { in1M: 3.5, cache1M: 0.175, out1M: 17.5 },
+  Balanced: { in1M: 2.0, cache1M: 0.1, out1M: 10.0 },
+  Fast: { in1M: 0.8, cache1M: 0.05, out1M: 4.5 },
+};
 
 const state = {
   snapshot: null,
   view: "overview",
+  lang: "en",
+  currency: "BRL", // "BRL" | "USD"
   period: "all", // "1" | "7" | "30" | "all"
   metric: "total", // "total" | "active" | "steps"
   harness: "all", // "all" | "antigravity" | "claude"
@@ -24,16 +38,119 @@ const state = {
   sessionSearch: "",
   wikiTier: "all",
   wikiSearch: "",
+  overrides: { usdToBrl: null, models: {} },
 };
 
 const tooltip = createTooltipController(document.getElementById("tooltip"));
 
-const VIEW_TITLES = {
-  overview: "Tokens & Overview",
-  memory: "ai-memory Studio",
-  environment: "Environment & Stack",
-  disk: "Disk & Retention",
+const VIEW_TITLE_KEYS = {
+  overview: "view_overview",
+  costs: "view_costs",
+  memory: "view_memory",
+  environment: "view_environment",
+  disk: "view_disk",
 };
+
+function loadOverrides() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_OVERRIDES) || "null");
+    if (raw && typeof raw === "object") {
+      state.overrides = { usdToBrl: raw.usdToBrl || null, models: raw.models || {} };
+    }
+  } catch { /* ignore */ }
+}
+
+function saveOverrides() {
+  try {
+    localStorage.setItem(STORAGE_OVERRIDES, JSON.stringify(state.overrides));
+  } catch { /* ignore */ }
+}
+
+function infoBtn(infoKey) {
+  const tip = getTip(state.lang, infoKey);
+  const label = tip ? tip.title : "More info";
+  return `<button type="button" class="info-btn" data-info="${escapeHtml(infoKey)}" aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`;
+}
+
+function kpiTile(labelKey, valueHtml, subHtml, infoKey, subClass = "") {
+  return `
+    <div class="kpi-tile">
+      <div class="kpi-head">
+        <span class="kpi-label">${escapeHtml(t(state.lang, labelKey))}</span>
+        ${infoBtn(infoKey)}
+      </div>
+      <span class="kpi-val">${valueHtml}</span>
+      <span class="kpi-sub ${subClass}">${subHtml}</span>
+    </div>
+  `;
+}
+
+// --- Currency Formatting ---
+function getFxRate() {
+  const custom = Number(state.overrides.usdToBrl);
+  if (Number.isFinite(custom) && custom > 0.1) return custom;
+  return Number(state.snapshot?.pricing?.usdToBrl) || 5.7637;
+}
+
+function fmtMoney(usd, currency = state.currency) {
+  const isBrl = currency === "BRL";
+  const val = isBrl ? usd * getFxRate() : usd;
+  const abs = Math.abs(val);
+  const digits = abs >= 100 ? 0 : abs >= 1 ? 2 : 3;
+  const formatted = val.toLocaleString(state.lang === "pt" ? "pt-BR" : "en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return isBrl ? `R$ ${formatted}` : `$${formatted}`;
+}
+
+function fmtCompactMoney(usd, currency = state.currency) {
+  const isBrl = currency === "BRL";
+  const val = isBrl ? usd * getFxRate() : usd;
+  const sym = isBrl ? "R$" : "$";
+  if (val >= 1000) return `${sym}${(val / 1000).toFixed(1)}k`;
+  if (val >= 10) return `${sym}${val.toFixed(0)}`;
+  return `${sym}${val.toFixed(2)}`;
+}
+
+// --- Language Engine (EN / PT-BR) ---
+function initLanguage(isDemo = false) {
+  const params = new URLSearchParams(window.location.search);
+  const urlLang = params.get("lang");
+  const urlCur = params.get("currency")?.toUpperCase();
+  let saved = null;
+  try { saved = localStorage.getItem(STORAGE_LANG); } catch { /* ignore */ }
+  if (urlLang === "pt" || urlLang === "en") state.lang = urlLang;
+  else if (saved === "pt" || saved === "en") state.lang = saved;
+  else if (isDemo) state.lang = "en";
+  else state.lang = /^pt/i.test(navigator.language || "") ? "pt" : "en";
+
+  try {
+    const savedCur = localStorage.getItem(STORAGE_CURRENCY);
+    if (urlCur === "BRL" || urlCur === "USD") state.currency = urlCur;
+    else if (savedCur === "BRL" || savedCur === "USD") state.currency = savedCur;
+    else state.currency = state.lang === "pt" ? "BRL" : "USD";
+  } catch { /* ignore */ }
+
+  applyLanguage();
+}
+
+function applyLanguage() {
+  document.documentElement.lang = state.lang === "pt" ? "pt-BR" : "en";
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(state.lang, el.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(state.lang, el.dataset.i18nPlaceholder);
+  });
+  document.getElementById("view-title").textContent = t(state.lang, VIEW_TITLE_KEYS[state.view] || "view_overview");
+  document.querySelectorAll("#lang-group button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
+  });
+  document.querySelectorAll("#currency-group button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.currency === state.currency));
+  });
+}
 
 // --- Theme Toggle (modern-web-guidance: meta color-scheme + localStorage) ---
 function initTheme() {
@@ -69,6 +186,236 @@ function initDialogFallbacks() {
       dialog.addEventListener("pointerup", (e) => { if (pressedOutside && isOutside(e, dialog)) dialog.close(); });
     }
   }
+}
+
+// --- Accessible Didactic (i) Toggletip Popover (WCAG 1.4.13 hoverable + Escape + click/focus) ---
+function initInfoToggletips() {
+  const pop = document.getElementById("info-popover");
+  const hasPopover = typeof pop.showPopover === "function";
+  let activeTrigger = null;
+  let hideTimer = null;
+
+  const isOpen = () => (hasPopover ? pop.matches(":popover-open") : !pop.hidden);
+
+  const hideNow = () => {
+    clearTimeout(hideTimer);
+    if (hasPopover) {
+      try { if (pop.matches(":popover-open")) pop.hidePopover(); } catch { /* ignore */ }
+    } else {
+      pop.hidden = true;
+    }
+    if (activeTrigger) {
+      activeTrigger.setAttribute("aria-expanded", "false");
+      activeTrigger = null;
+    }
+  };
+
+  const scheduleHide = () => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideNow, 210);
+  };
+
+  const positionPopover = (trigger) => {
+    const r = trigger.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    const gap = 8;
+    let top = r.bottom + gap;
+    if (top + pr.height > window.innerHeight - 10) {
+      top = Math.max(10, r.top - pr.height - gap);
+    }
+    let left = r.left + r.width / 2 - pr.width / 2;
+    left = Math.max(10, Math.min(window.innerWidth - pr.width - 10, left));
+    pop.style.top = `${Math.round(top)}px`;
+    pop.style.left = `${Math.round(left)}px`;
+  };
+
+  const showFor = (trigger) => {
+    clearTimeout(hideTimer);
+    const tip = getTip(state.lang, trigger.dataset.info);
+    if (!tip) return;
+    if (activeTrigger && activeTrigger !== trigger) {
+      activeTrigger.setAttribute("aria-expanded", "false");
+    }
+    activeTrigger = trigger;
+    pop.innerHTML = `
+      <div class="info-popover-title">${escapeHtml(tip.title)}</div>
+      <p class="info-popover-body">${escapeHtml(tip.body)}</p>
+      ${tip.note ? `<p class="info-popover-note">${escapeHtml(tip.note)}</p>` : ""}
+    `;
+    if (hasPopover) {
+      try { if (!pop.matches(":popover-open")) pop.showPopover(); } catch { /* ignore */ }
+    } else {
+      pop.hidden = false;
+    }
+    trigger.setAttribute("aria-expanded", "true");
+    positionPopover(trigger);
+  };
+
+  // Keep aria-expanded synced on light dismiss / Escape (capturing because toggle does not bubble)
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      if (e.target === pop && e.newState === "closed" && activeTrigger) {
+        activeTrigger.setAttribute("aria-expanded", "false");
+        activeTrigger = null;
+      }
+    },
+    true
+  );
+
+  // Delegated hover, focus, and click across static & dynamically rendered (i) buttons
+  document.addEventListener("pointerover", (e) => {
+    const btn = e.target.closest(".info-btn");
+    if (btn) showFor(btn);
+  });
+  document.addEventListener("pointerout", (e) => {
+    const btn = e.target.closest(".info-btn");
+    if (btn && !btn.contains(e.relatedTarget)) scheduleHide();
+  });
+  document.addEventListener("focusin", (e) => {
+    const btn = e.target.closest(".info-btn");
+    if (btn) showFor(btn);
+  });
+  document.addEventListener("focusout", (e) => {
+    const btn = e.target.closest(".info-btn");
+    if (btn) scheduleHide();
+  });
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".info-btn");
+    if (!btn) return;
+    e.stopPropagation();
+    if (activeTrigger === btn && isOpen()) hideNow();
+    else showFor(btn);
+  });
+
+  // Hoverable popover bridge (WCAG 1.4.13)
+  pop.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+  pop.addEventListener("pointerleave", () => scheduleHide());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) hideNow();
+  });
+  window.addEventListener("scroll", () => { if (isOpen() && activeTrigger) positionPopover(activeTrigger); }, true);
+  window.addEventListener("resize", () => { if (isOpen() && activeTrigger) positionPopover(activeTrigger); });
+}
+
+// --- Pricing Resolution & Optimization Savings Engine ---
+function getRateForModel(modelLabel, tier) {
+  const custom = state.overrides.models?.[modelLabel];
+  if (custom && Number.isFinite(custom.in1M) && Number.isFinite(custom.cache1M) && Number.isFinite(custom.out1M)) {
+    return { ...custom, matchType: "custom", resolvedFrom: modelLabel };
+  }
+  const serverModels = state.snapshot?.pricing?.models || {};
+  if (serverModels[modelLabel]) {
+    return { ...serverModels[modelLabel], resolvedFrom: modelLabel };
+  }
+  const low = String(modelLabel || "").toLowerCase();
+  for (const [key, spec] of Object.entries(serverModels)) {
+    if (low && (low.includes(key.toLowerCase()) || key.toLowerCase().includes(low))) {
+      return { ...spec, matchType: "family", resolvedFrom: key };
+    }
+  }
+  if (low.includes("opus")) return { ...(serverModels["Claude Opus"] || TIER_FALLBACK_RATES.Frontier), matchType: "family", resolvedFrom: "Claude Opus" };
+  if (low.includes("sonnet")) return { ...(serverModels["Claude Sonnet"] || TIER_FALLBACK_RATES.Balanced), matchType: "family", resolvedFrom: "Claude Sonnet" };
+  if (low.includes("haiku")) return { ...(serverModels["Claude Haiku"] || TIER_FALLBACK_RATES.Fast), matchType: "family", resolvedFrom: "Claude Haiku" };
+  if (low.includes("neon")) return { ...(serverModels["Gemini 4 Neon"] || TIER_FALLBACK_RATES.Frontier), matchType: "family", resolvedFrom: "Gemini 4 Neon" };
+  if (low.includes("hydrogen")) return { ...(serverModels["Gemini 4 Hydrogen"] || TIER_FALLBACK_RATES.Fast), matchType: "family", resolvedFrom: "Gemini 4 Hydrogen" };
+  if (low.includes("carbon")) return { ...(serverModels["Gemini 4 Carbon"] || TIER_FALLBACK_RATES.Frontier), matchType: "family", resolvedFrom: "Gemini 4 Carbon" };
+  if (low.includes("flash-lite") || low.includes("flash lite")) return { ...(serverModels["Gemini Flash Lite"] || TIER_FALLBACK_RATES.Fast), matchType: "family", resolvedFrom: "Gemini Flash Lite" };
+  if (low.includes("flash")) return { ...(serverModels["Gemini Flash"] || TIER_FALLBACK_RATES.Fast), matchType: "family", resolvedFrom: "Gemini Flash" };
+  if (low.includes("pro")) return { ...(serverModels["Gemini Pro"] || TIER_FALLBACK_RATES.Frontier), matchType: "family", resolvedFrom: "Gemini Pro" };
+
+  const fb = TIER_FALLBACK_RATES[tier] || TIER_FALLBACK_RATES.Balanced;
+  return { ...fb, matchType: "tier-fallback", resolvedFrom: `${tier || "Balanced"} Tier` };
+}
+
+function frontierReferenceFor(harness) {
+  return harness === "claude" ? getRateForModel("Claude Opus", "Frontier") : getRateForModel("Gemini 4 Neon", "Frontier");
+}
+
+function recordCost(r) {
+  const rate = getRateForModel(r.model, r.tier);
+  const inUsd = (r.inputTokens / 1e6) * rate.in1M;
+  const cacheUsd = (r.cacheReadTokens / 1e6) * rate.cache1M;
+  const outUsd = (r.outputTokens / 1e6) * rate.out1M;
+  const totalUsd = inUsd + cacheUsd + outUsd;
+
+  // 1. Prompt cache savings (vs. paying full input price for every cached read)
+  const cacheSavedUsd = Math.max(0, (r.cacheReadTokens / 1e6) * (rate.in1M - rate.cache1M));
+  const cacheDiscountRatio = rate.in1M > 0 ? Math.max(0, 1 - rate.cache1M / rate.in1M) : 0;
+  const cacheSavedTok = r.cacheReadTokens * cacheDiscountRatio;
+
+  // 2. Fast/Balanced tier routing savings (vs. running the same turn on the harness's Frontier model)
+  let tierSavedUsd = 0;
+  let tierSavedTok = 0;
+  if (r.tier !== "Frontier") {
+    const fRate = frontierReferenceFor(r.harness);
+    const frontierUsd =
+      (r.inputTokens / 1e6) * fRate.in1M +
+      (r.cacheReadTokens / 1e6) * fRate.cache1M +
+      (r.outputTokens / 1e6) * fRate.out1M;
+    tierSavedUsd = Math.max(0, frontierUsd - totalUsd);
+    tierSavedTok = fRate.in1M > 0 ? (tierSavedUsd / fRate.in1M) * 1e6 : 0;
+  }
+
+  return { rate, inUsd, cacheUsd, outUsd, totalUsd, cacheSavedUsd, cacheSavedTok, tierSavedUsd, tierSavedTok };
+}
+
+function computeCostsAndSavings(recs) {
+  let inUsd = 0, cacheUsd = 0, outUsd = 0, totalUsd = 0;
+  let cacheSavedUsd = 0, cacheSavedTok = 0;
+  let tierSavedUsd = 0, tierSavedTok = 0;
+  let sumSteps = 0, offloadedSteps = 0;
+  let weightedInRateNum = 0, weightedInRateDen = 0;
+
+  for (const r of recs) {
+    const c = recordCost(r);
+    inUsd += c.inUsd;
+    cacheUsd += c.cacheUsd;
+    outUsd += c.outUsd;
+    totalUsd += c.totalUsd;
+    cacheSavedUsd += c.cacheSavedUsd;
+    cacheSavedTok += c.cacheSavedTok;
+    tierSavedUsd += c.tierSavedUsd;
+    tierSavedTok += c.tierSavedTok;
+    sumSteps += r.steps;
+    if (r.tier !== "Frontier") offloadedSteps += r.steps;
+    weightedInRateNum += c.rate.in1M * r.steps;
+    weightedInRateDen += r.steps;
+  }
+
+  // 3. Slash-only 0-tok skills savings (disable-model-invocation: true skills NOT injected into every call)
+  const slashOnlyCount = (state.snapshot?.environment?.plugins || []).reduce((s, p) => s + (p.slashOnly || 0), 0);
+  const slashSavedTok = slashOnlyCount * SLASH_SKILL_TOKENS * sumSteps;
+  const avgInRate = weightedInRateDen > 0 ? weightedInRateNum / weightedInRateDen : 2.5;
+  const slashSavedUsd = (slashSavedTok / 1e6) * avgInRate;
+
+  // 4. ai-memory ingest noise dropped
+  const droppedNoise = state.snapshot?.aiMemory?.ingest?.droppedByPolicy || 0;
+  const totalSavedUsd = cacheSavedUsd + tierSavedUsd + slashSavedUsd;
+  const totalSavedTok = cacheSavedTok + slashSavedTok;
+  const baselineUsd = totalUsd + totalSavedUsd;
+  const netSavingsPct = baselineUsd > 0 ? (totalSavedUsd / baselineUsd) * 100 : 0;
+
+  return {
+    inUsd,
+    cacheUsd,
+    outUsd,
+    totalUsd,
+    cacheSavedUsd,
+    cacheSavedTok,
+    tierSavedUsd,
+    tierSavedTok,
+    slashOnlyCount,
+    slashSavedTok,
+    slashSavedUsd,
+    droppedNoise,
+    totalSavedUsd,
+    totalSavedTok,
+    baselineUsd,
+    netSavingsPct,
+    sumSteps,
+    offloadedSteps,
+  };
 }
 
 // --- Cross-Filtering Engine ---
@@ -121,10 +468,10 @@ function renderFilterStrip() {
   const strip = document.getElementById("filter-strip");
   const chips = document.getElementById("filter-chips");
   const active = [];
-  if (state.selectedProject) active.push({ label: `Project: ${state.selectedProject}`, clear: () => { state.selectedProject = null; } });
-  if (state.selectedModel) active.push({ label: `Model: ${state.selectedModel}`, clear: () => { state.selectedModel = null; } });
+  if (state.selectedProject) active.push({ label: `${t(state.lang, "th_project")}: ${state.selectedProject}`, clear: () => { state.selectedProject = null; } });
+  if (state.selectedModel) active.push({ label: `${t(state.lang, "th_rate_model")}: ${state.selectedModel}`, clear: () => { state.selectedModel = null; } });
   if (state.selectedTier) active.push({ label: `Tier: ${state.selectedTier}`, clear: () => { state.selectedTier = null; } });
-  if (state.selectedDay) active.push({ label: `Date: ${state.selectedDay}`, clear: () => { state.selectedDay = null; } });
+  if (state.selectedDay) active.push({ label: `${t(state.lang, "th_date")}: ${state.selectedDay}`, clear: () => { state.selectedDay = null; } });
 
   if (!active.length) {
     strip.hidden = true;
@@ -174,31 +521,51 @@ function renderOverview() {
   const cacheHitPct = sumIn + sumCache > 0 ? (sumCache / (sumIn + sumCache)) * 100 : 0;
   const fastPct = sumSteps > 0 ? (fastSteps / sumSteps) * 100 : 0;
   const avgPerCall = sumSteps > 0 ? activeTok / sumSteps : 0;
+  const fin = computeCostsAndSavings(recs);
+  const isPt = state.lang === "pt";
 
-  document.getElementById("overview-kpis").innerHTML = `
-    <div class="kpi-tile">
-      <span class="kpi-label">Total Tokens Processed</span>
-      <span class="kpi-val">${fmtNum(totalTok)}</span>
-      <span class="kpi-sub ok">${cacheHitPct.toFixed(1)}% served from prompt cache (${fmtNum(sumCache)})</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Active Uncached Tokens</span>
-      <span class="kpi-val">${fmtNum(activeTok)}</span>
-      <span class="kpi-sub">In ${fmtNum(sumIn)} · Out ${fmtNum(sumOut)}</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Fast-Tier Offload</span>
-      <span class="kpi-val">${fastPct.toFixed(1)}%</span>
-      <span class="kpi-sub">${fmtNum(fastSteps)} of ${fmtNum(sumSteps)} model calls on Fast tier</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Model Calls &amp; Intensity</span>
-      <span class="kpi-val">${fmtNum(sumSteps)}</span>
-      <span class="kpi-sub">Avg ${fmtNum(avgPerCall)} active tok / call</span>
-    </div>
-  `;
+  document.getElementById("overview-kpis").innerHTML = [
+    kpiTile(
+      "kpi_total_tokens",
+      fmtNum(totalTok),
+      isPt
+        ? `${cacheHitPct.toFixed(1)}% via prompt cache (${fmtNum(sumCache)})`
+        : `${cacheHitPct.toFixed(1)}% served from prompt cache (${fmtNum(sumCache)})`,
+      "kpi_total_tokens",
+      "ok"
+    ),
+    kpiTile(
+      "kpi_active_tokens",
+      fmtNum(activeTok),
+      isPt ? `Entrada ${fmtNum(sumIn)} · Saída ${fmtNum(sumOut)}` : `In ${fmtNum(sumIn)} · Out ${fmtNum(sumOut)}`,
+      "kpi_active_tokens"
+    ),
+    kpiTile(
+      "kpi_tokens_saved",
+      fmtNum(fin.totalSavedTok),
+      isPt
+        ? `≈ ${fmtMoney(fin.totalSavedUsd)} evitados (−${fin.netSavingsPct.toFixed(0)}%)`
+        : `≈ ${fmtMoney(fin.totalSavedUsd)} saved (−${fin.netSavingsPct.toFixed(0)}%)`,
+      "kpi_tokens_saved",
+      "ok"
+    ),
+    kpiTile(
+      "kpi_fast_offload",
+      `${fastPct.toFixed(1)}%`,
+      isPt
+        ? `${fmtNum(fastSteps)} de ${fmtNum(sumSteps)} chamadas no tier Fast`
+        : `${fmtNum(fastSteps)} of ${fmtNum(sumSteps)} calls on Fast tier`,
+      "kpi_fast_offload"
+    ),
+    kpiTile(
+      "kpi_calls",
+      fmtNum(sumSteps),
+      isPt ? `Média ${fmtNum(avgPerCall)} ativos / chamada` : `Avg ${fmtNum(avgPerCall)} active tok / call`,
+      "kpi_calls"
+    ),
+  ].join("");
 
-  // Time Series (keep full days visible when a day is selected so user can compare/toggle)
+  // Time Series
   const dayMap = new Map();
   for (const r of filterRecords({ ignoreDay: true })) {
     let d = dayMap.get(r.day);
@@ -221,6 +588,12 @@ function renderOverview() {
         renderAll();
       },
       tooltip,
+      legendLabels: {
+        cache: t(state.lang, "leg_cache"),
+        uncached: t(state.lang, "leg_uncached"),
+        output: t(state.lang, "leg_output"),
+        calls: t(state.lang, "metric_calls"),
+      },
     }
   );
 
@@ -237,7 +610,7 @@ function renderOverview() {
   const models = [...modelMap.values()]
     .map((m) => ({ ...m, cacheHitPct: m.inT + m.cacheT > 0 ? (m.cacheT / (m.inT + m.cacheT)) * 100 : 0 }))
     .sort((a, b) => b.value - a.value);
-  const centerLbl = state.metric === "steps" ? "calls" : state.metric === "active" ? "active tok" : "total tok";
+  const centerLbl = state.metric === "steps" ? t(state.lang, "metric_calls").toLowerCase() : state.metric === "active" ? (isPt ? "ativos" : "active tok") : (isPt ? "tokens" : "total tok");
   renderDonutChart(
     document.getElementById("chart-models-donut"),
     document.getElementById("chart-models-list"),
@@ -273,10 +646,10 @@ function renderOverview() {
         ...p,
         meta: `${fmtNum(p.value)} · ${hit}% cache`,
         tooltipRows: [
-          ["Cache Read", fmtNum(p.cacheT)],
-          ["Uncached Input", fmtNum(p.inT)],
-          ["Output", fmtNum(p.outT)],
-          ["Calls", fmtNum(p.steps)],
+          [t(state.lang, "leg_cache"), fmtNum(p.cacheT)],
+          [t(state.lang, "leg_uncached"), fmtNum(p.inT)],
+          [t(state.lang, "leg_output"), fmtNum(p.outT)],
+          [t(state.lang, "metric_calls"), fmtNum(p.steps)],
         ],
       };
     });
@@ -292,27 +665,27 @@ function renderOverview() {
   // Tier Offload Bars
   const tierOrder = ["Frontier", "Balanced", "Fast"];
   const tierColors = { Frontier: "var(--s-cobalt)", Balanced: "var(--s-amber)", Fast: "var(--s-emerald)" };
-  const tierMap = new Map(tierOrder.map((t) => [t, { key: t, label: `${t} Tier`, value: 0, steps: 0, inT: 0, cacheT: 0, outT: 0 }]));
+  const tierMap = new Map(tierOrder.map((k) => [k, { key: k, label: `${k} Tier`, value: 0, steps: 0, inT: 0, cacheT: 0, outT: 0 }]));
   for (const r of filterRecords({ ignoreTier: true })) {
-    const t = tierMap.get(r.tier) || tierMap.get("Balanced");
-    t.value += metricValue(r);
-    t.steps += r.steps;
-    t.inT += r.inputTokens;
-    t.cacheT += r.cacheReadTokens;
-    t.outT += r.outputTokens;
+    const bucket = tierMap.get(r.tier) || tierMap.get("Balanced");
+    bucket.value += metricValue(r);
+    bucket.steps += r.steps;
+    bucket.inT += r.inputTokens;
+    bucket.cacheT += r.cacheReadTokens;
+    bucket.outT += r.outputTokens;
   }
   const tierItems = [...tierMap.values()]
-    .filter((t) => t.steps > 0)
-    .map((t) => {
-      const hit = t.inT + t.cacheT > 0 ? ((t.cacheT / (t.inT + t.cacheT)) * 100).toFixed(1) : "0.0";
+    .filter((x) => x.steps > 0)
+    .map((x) => {
+      const hit = x.inT + x.cacheT > 0 ? ((x.cacheT / (x.inT + x.cacheT)) * 100).toFixed(1) : "0.0";
       return {
-        ...t,
-        meta: `${fmtNum(t.value)} · ${fmtNum(t.steps)} calls · ${hit}% cache`,
+        ...x,
+        meta: `${fmtNum(x.value)} · ${fmtNum(x.steps)} · ${hit}% cache`,
         tooltipRows: [
-          ["Calls", fmtNum(t.steps)],
-          ["Active Tokens", fmtNum(t.inT + t.outT)],
-          ["Cache Read", fmtNum(t.cacheT)],
-          ["Cache Hit Rate", `${hit}%`],
+          [t(state.lang, "metric_calls"), fmtNum(x.steps)],
+          [t(state.lang, "kpi_active_tokens"), fmtNum(x.inT + x.outT)],
+          [t(state.lang, "leg_cache"), fmtNum(x.cacheT)],
+          ["Cache Hit", `${hit}%`],
         ],
       };
     });
@@ -328,28 +701,30 @@ function renderOverview() {
 
   // Cross-Filtered Session Table
   const sessions = filterSessions();
-  document.getElementById("sessions-table-sub").textContent = `Showing ${sessions.length} session(s) matching current filters. Click a row to cross-filter its project.`;
+  document.getElementById("sessions-table-sub").textContent = isPt
+    ? `Exibindo ${sessions.length} sessão(ões) nos filtros ativos. Clique em uma linha para filtrar o projeto.`
+    : `Showing ${sessions.length} session(s) matching current filters. Click a row to cross-filter its project.`;
   const tbody = document.getElementById("sessions-tbody");
   if (!sessions.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--fg-muted);padding:20px">No sessions match the active filters.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--fg-muted);padding:20px">${isPt ? "Nenhuma sessão corresponde aos filtros." : "No sessions match the active filters."}</td></tr>`;
     return;
   }
   tbody.innerHTML = sessions
     .slice(0, 80)
     .map((s) => {
-      const tot = s.inputTokens + s.cacheReadTokens + s.outputTokens;
+      const active = s.inputTokens + s.outputTokens;
       const hit = s.inputTokens + s.cacheReadTokens > 0 ? ((s.cacheReadTokens / (s.inputTokens + s.cacheReadTokens)) * 100).toFixed(0) : "0";
       const memCls = s.memoryStatus === "Distilled" ? "ok" : s.memoryStatus === "RawStub" ? "warn" : "";
       return `
         <tr class="clickable" data-project="${escapeHtml(s.project)}">
-          <td data-label="Date" class="mono">${escapeHtml(s.day)}</td>
-          <td data-label="Project"><strong>${escapeHtml(s.project)}</strong><div class="meta-line">${escapeHtml(s.sessionId.slice(0, 12))}…</div></td>
-          <td data-label="Harness / Kind"><span class="pill">${escapeHtml(s.harness)}</span> <span class="pill">${escapeHtml(s.kind)}</span></td>
-          <td data-label="Primary Model">${escapeHtml(s.primaryModel)}</td>
-          <td data-label="Total Tokens" class="num mono">${fmtNum(tot)}</td>
-          <td data-label="Cache Hit" class="num mono">${hit}%</td>
-          <td data-label="Calls" class="num mono">${fmtNum(s.steps)}</td>
-          <td data-label="Memory Gate"><span class="pill ${memCls}">${escapeHtml(s.memoryStatus)}</span></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_date"))}" class="mono">${escapeHtml(s.day)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_project"))}"><strong>${escapeHtml(s.project)}</strong><div class="meta-line">${escapeHtml(s.sessionId.slice(0, 12))}…</div></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_harness"))}"><span class="pill">${escapeHtml(s.harness)}</span> <span class="pill">${escapeHtml(s.kind)}</span></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_model"))}">${escapeHtml(s.primaryModel)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_active"))}" class="num mono">${fmtNum(active)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_cache"))}" class="num mono">${hit}%</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_steps"))}" class="num mono">${fmtNum(s.steps)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_memory"))}"><span class="pill ${memCls}">${escapeHtml(s.memoryStatus)}</span></td>
         </tr>
       `;
     })
@@ -364,7 +739,273 @@ function renderOverview() {
   });
 }
 
-// --- VIEW 2: AI-MEMORY STUDIO ---
+// --- VIEW 2: COSTS & SAVINGS (DAILY LIVE QUOTES IN BRL / USD) ---
+function renderCosts() {
+  const recs = filterRecords();
+  const fin = computeCostsAndSavings(recs);
+  const pricing = state.snapshot.pricing || {};
+  const isPt = state.lang === "pt";
+  const altCurrency = state.currency === "BRL" ? "USD" : "BRL";
+  const fxInput = document.getElementById("fx-rate-input");
+  if (document.activeElement !== fxInput) fxInput.value = getFxRate().toFixed(2);
+
+  document.getElementById("nav-costs-badge").textContent = fmtCompactMoney(fin.totalUsd);
+  document.getElementById("pricing-source-meta").textContent = `${pricing.priceSource || "Snapshot"} · ${pricing.fxSource || "FX"} (${pricing.fxDate || pricing.date || "—"})`;
+
+  document.getElementById("costs-kpis").innerHTML = [
+    kpiTile(
+      "kpi_spend",
+      fmtMoney(fin.totalUsd),
+      `${fmtMoney(fin.totalUsd, altCurrency)} · In ${fmtMoney(fin.inUsd)} · Out ${fmtMoney(fin.outUsd)}`,
+      "kpi_spend"
+    ),
+    kpiTile(
+      "kpi_savings_money",
+      fmtMoney(fin.totalSavedUsd),
+      isPt
+        ? `${fmtMoney(fin.totalSavedUsd, altCurrency)} · ${fmtNum(fin.totalSavedTok)} tok economizados`
+        : `${fmtMoney(fin.totalSavedUsd, altCurrency)} · ${fmtNum(fin.totalSavedTok)} tok avoided`,
+      "kpi_savings_money",
+      "ok"
+    ),
+    kpiTile(
+      "kpi_baseline",
+      fmtMoney(fin.baselineUsd),
+      isPt
+        ? `Economia líquida de ${fin.netSavingsPct.toFixed(1)}% no período`
+        : `Net ${fin.netSavingsPct.toFixed(1)}% cost reduction`,
+      "kpi_baseline",
+      "ok"
+    ),
+    kpiTile(
+      "kpi_quote",
+      `1 USD = R$ ${getFxRate().toFixed(2)}`,
+      `${pricing.isLive ? (isPt ? "Ao vivo" : "Live") : "Snapshot"} · ${pricing.fxDate || pricing.date || "—"}`,
+      "kpi_quote",
+      pricing.isLive ? "ok" : ""
+    ),
+  ].join("");
+
+  // Daily Spend Time-Series
+  const dayMap = new Map();
+  for (const r of filterRecords({ ignoreDay: true })) {
+    let d = dayMap.get(r.day);
+    if (!d) { d = { day: r.day, inUsd: 0, cacheUsd: 0, outUsd: 0, totalUsd: 0, steps: 0 }; dayMap.set(r.day, d); }
+    const c = recordCost(r);
+    d.inUsd += c.inUsd;
+    d.cacheUsd += c.cacheUsd;
+    d.outUsd += c.outUsd;
+    d.totalUsd += c.totalUsd;
+    d.steps += r.steps;
+  }
+  const days = [...dayMap.values()].sort((a, b) => a.day.localeCompare(b.day));
+  renderTimeSeriesChart(
+    document.getElementById("chart-spend-timeseries"),
+    document.getElementById("spend-timeseries-legend"),
+    days,
+    {
+      selectedDay: state.selectedDay,
+      onSelectDay: (day) => {
+        state.selectedDay = state.selectedDay === day ? null : day;
+        renderAll();
+      },
+      tooltip,
+      formatVal: (usd) => fmtCompactMoney(usd),
+      seriesConfig: [
+        { key: "cacheUsd", label: t(state.lang, "leg_cache"), swatch: "sw-cobalt", color: "var(--s-cobalt)", infoKey: "term_cache_read" },
+        { key: "inUsd", label: t(state.lang, "leg_uncached"), swatch: "sw-emerald", color: "var(--s-emerald)", infoKey: "term_uncached_input" },
+        { key: "outUsd", label: t(state.lang, "leg_output"), swatch: "sw-amber", color: "var(--s-amber)", infoKey: "term_output" },
+      ],
+      tooltipBuilder: (d) => [
+        `${d.day}`,
+        [
+          [isPt ? "Total do Dia" : "Day Total", `${fmtMoney(d.totalUsd)} (${fmtMoney(d.totalUsd, altCurrency)})`],
+          [t(state.lang, "leg_uncached"), fmtMoney(d.inUsd)],
+          [t(state.lang, "leg_cache"), fmtMoney(d.cacheUsd)],
+          [t(state.lang, "leg_output"), fmtMoney(d.outUsd)],
+          [t(state.lang, "metric_calls"), fmtNum(d.steps)],
+        ],
+      ],
+    }
+  );
+
+  // Spend by Model Donut
+  const modelMap = new Map();
+  for (const r of filterRecords({ ignoreModel: true })) {
+    let m = modelMap.get(r.model);
+    if (!m) { m = { label: r.model, tier: r.tier, value: 0, steps: 0, inT: 0, cacheT: 0 }; modelMap.set(r.model, m); }
+    const c = recordCost(r);
+    m.value += c.totalUsd;
+    m.steps += r.steps;
+    m.inT += r.inputTokens;
+    m.cacheT += r.cacheReadTokens;
+  }
+  const modelSpend = [...modelMap.values()]
+    .map((m) => ({ ...m, cacheHitPct: m.inT + m.cacheT > 0 ? (m.cacheT / (m.inT + m.cacheT)) * 100 : 0 }))
+    .sort((a, b) => b.value - a.value);
+  renderDonutChart(
+    document.getElementById("chart-spend-donut"),
+    document.getElementById("chart-spend-models-list"),
+    modelSpend,
+    {
+      selectedModel: state.selectedModel,
+      onSelectModel: (model) => {
+        state.selectedModel = state.selectedModel === model ? null : model;
+        renderAll();
+      },
+      tooltip,
+      centerLabel: state.currency,
+      formatVal: (usd) => fmtMoney(usd),
+    }
+  );
+
+  // Spend by Project Bars
+  const projMap = new Map();
+  for (const r of filterRecords({ ignoreProject: true })) {
+    let p = projMap.get(r.project);
+    if (!p) { p = { key: r.project, label: r.project, value: 0, inUsd: 0, cacheUsd: 0, outUsd: 0, steps: 0 }; projMap.set(r.project, p); }
+    const c = recordCost(r);
+    p.value += c.totalUsd;
+    p.inUsd += c.inUsd;
+    p.cacheUsd += c.cacheUsd;
+    p.outUsd += c.outUsd;
+    p.steps += r.steps;
+  }
+  const projSpend = [...projMap.values()]
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10)
+    .map((p) => ({
+      ...p,
+      meta: `${fmtMoney(p.value)} · ${fmtMoney(p.value, altCurrency)}`,
+      tooltipRows: [
+        [t(state.lang, "leg_uncached"), fmtMoney(p.inUsd)],
+        [t(state.lang, "leg_cache"), fmtMoney(p.cacheUsd)],
+        [t(state.lang, "leg_output"), fmtMoney(p.outUsd)],
+        [t(state.lang, "metric_calls"), fmtNum(p.steps)],
+      ],
+    }));
+  renderHorizontalBars(document.getElementById("chart-spend-projects"), projSpend, {
+    selectedKey: state.selectedProject,
+    onSelect: (proj) => {
+      state.selectedProject = state.selectedProject === proj ? null : proj;
+      renderAll();
+    },
+    tooltip,
+  });
+
+  // Savings Breakdown Bars
+  const savingsItems = [
+    {
+      key: "cache",
+      label: isPt ? "Reuso de Prompt Cache" : "Prompt Cache Reuse",
+      value: Math.max(0.001, fin.cacheSavedUsd),
+      meta: `${fmtMoney(fin.cacheSavedUsd)} · ${fmtNum(fin.cacheSavedTok)} tok`,
+      color: "var(--s-cobalt)",
+      tooltipRows: [
+        [isPt ? "Economia" : "Saved", `${fmtMoney(fin.cacheSavedUsd)} (${fmtMoney(fin.cacheSavedUsd, altCurrency)})`],
+        [isPt ? "Tokens equivalentes" : "Equiv. tokens", fmtNum(fin.cacheSavedTok)],
+      ],
+    },
+    {
+      key: "tier",
+      label: isPt ? "Offload p/ Fast & Balanced" : "Fast & Balanced Tier Offload",
+      value: Math.max(0.001, fin.tierSavedUsd),
+      meta: `${fmtMoney(fin.tierSavedUsd)} · ${fmtNum(fin.offloadedSteps)} ${isPt ? "chamadas" : "calls"}`,
+      color: "var(--s-emerald)",
+      tooltipRows: [
+        [isPt ? "Economia vs Frontier" : "Saved vs Frontier", `${fmtMoney(fin.tierSavedUsd)} (${fmtMoney(fin.tierSavedUsd, altCurrency)})`],
+        [isPt ? "Chamadas fora do Frontier" : "Non-Frontier calls", fmtNum(fin.offloadedSteps)],
+      ],
+    },
+    {
+      key: "slash",
+      label: isPt ? `Skills Só-Barra 0-tok (${fin.slashOnlyCount})` : `Zero-Token Slash Skills (${fin.slashOnlyCount})`,
+      value: Math.max(0.001, fin.slashSavedUsd),
+      meta: `${fmtMoney(fin.slashSavedUsd)} · ${fmtNum(fin.slashSavedTok)} tok`,
+      color: "var(--s-amber)",
+      tooltipRows: [
+        [isPt ? "Skills só-barra ativas" : "Slash-only skills", String(fin.slashOnlyCount)],
+        [isPt ? "Tokens nunca injetados" : "Prompt tokens avoided", fmtNum(fin.slashSavedTok)],
+        [isPt ? "Economia estimada" : "Est. savings", fmtMoney(fin.slashSavedUsd)],
+      ],
+    },
+    {
+      key: "noise",
+      label: isPt ? "Ruído Bloqueado no ai-memory" : "ai-memory Ingest Noise Blocked",
+      value: Math.max(0.001, fin.totalSavedUsd * 0.08),
+      meta: isPt ? `${fmtNum(fin.droppedNoise)} eventos descartados (0 tok)` : `${fmtNum(fin.droppedNoise)} events dropped (0 tok)`,
+      color: "var(--s-steel)",
+      tooltipRows: [
+        [isPt ? "Eventos bloqueados" : "Events blocked", fmtNum(fin.droppedNoise)],
+        [isPt ? "Custo de IA" : "AI token cost", "0"],
+      ],
+    },
+  ];
+  renderHorizontalBars(document.getElementById("chart-savings-breakdown"), savingsItems, {
+    selectedKey: null,
+    onSelect: () => {},
+    tooltip,
+    colorFn: (it) => it.color,
+  });
+
+  // Editable Daily Model Pricing Table
+  const seenModels = new Map();
+  for (const r of state.snapshot.records || []) {
+    if (!seenModels.has(r.model)) seenModels.set(r.model, r.tier);
+  }
+  const filteredSpendByModel = new Map(modelSpend.map((m) => [m.label, m.value]));
+  const sortedNames = [...seenModels.keys()].sort((a, b) => (filteredSpendByModel.get(b) || 0) - (filteredSpendByModel.get(a) || 0));
+
+  const ptbody = document.getElementById("pricing-tbody");
+  ptbody.innerHTML = sortedNames
+    .map((name) => {
+      const tier = seenModels.get(name);
+      const rate = getRateForModel(name, tier);
+      const spend = filteredSpendByModel.get(name) || 0;
+      const badgeCls = rate.matchType === "live-exact" ? "ok" : rate.matchType === "custom" ? "accent" : "warn";
+      const badgeLbl =
+        rate.matchType === "live-exact"
+          ? "Live Exact"
+          : rate.matchType === "custom"
+            ? (isPt ? "Editado" : "Custom")
+            : rate.matchType === "baseline"
+              ? "Verified"
+              : `Family (${rate.resolvedFrom})`;
+      return `
+        <tr data-model="${escapeHtml(name)}" data-tier="${escapeHtml(tier)}">
+          <td data-label="${escapeHtml(t(state.lang, "th_rate_model"))}"><strong>${escapeHtml(name)}</strong> <span class="pill">${escapeHtml(tier)}</span></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_rate_source"))}"><span class="pill ${badgeCls}">${escapeHtml(badgeLbl)}</span></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_rate_in"))}" class="num"><input type="number" class="rate-input" data-field="in1M" step="0.05" min="0" value="${rate.in1M}" aria-label="${escapeHtml(name)} input rate" /></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_rate_cache"))}" class="num"><input type="number" class="rate-input" data-field="cache1M" step="0.01" min="0" value="${rate.cache1M}" aria-label="${escapeHtml(name)} cache rate" /></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_rate_out"))}" class="num"><input type="number" class="rate-input" data-field="out1M" step="0.1" min="0" value="${rate.out1M}" aria-label="${escapeHtml(name)} output rate" /></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_rate_spend"))}" class="num mono"><strong>${escapeHtml(fmtMoney(spend))}</strong><div class="meta-line">${escapeHtml(fmtMoney(spend, altCurrency))}</div></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  ptbody.querySelectorAll("input.rate-input").forEach((inp) => {
+    inp.addEventListener("change", () => {
+      const tr = inp.closest("tr");
+      const model = tr.dataset.model;
+      const tier = tr.dataset.tier;
+      const current = getRateForModel(model, tier);
+      const val = Number(inp.value);
+      if (!Number.isFinite(val) || val < 0) return;
+      state.overrides.models[model] = {
+        in1M: current.in1M,
+        cache1M: current.cache1M,
+        out1M: current.out1M,
+        [inp.dataset.field]: val,
+      };
+      saveOverrides();
+      renderOverview();
+      renderCosts();
+    });
+  });
+}
+
+// --- VIEW 3: AI-MEMORY STUDIO ---
 function renderMemory() {
   const m = state.snapshot.aiMemory;
   const ing = m.ingest;
@@ -372,28 +1013,34 @@ function renderMemory() {
   const dropPct = totalIng > 0 ? ((ing.droppedByPolicy / totalIng) * 100).toFixed(1) : "0.0";
   const semanticCount = m.wikiPages.filter((p) => p.tier === "semantic" && !p.isHeuristic).length;
 
-  document.getElementById("memory-kpis").innerHTML = `
-    <div class="kpi-tile">
-      <span class="kpi-label">Server &amp; Embedding Engine</span>
-      <span class="kpi-val">${m.online ? `Online v${escapeHtml(m.version || "?")}` : "Offline"}</span>
-      <span class="kpi-sub ${m.online ? "ok" : "warn"}">${escapeHtml(m.derived.embedModel)} (${m.derived.embedDim}d) · LLM: ${escapeHtml(m.derived.llmStatus)}</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Wiki Pages &amp; Observations</span>
-      <span class="kpi-val">${fmtNum(m.counts.pagesLatest)} <span style="font-size:0.9rem;color:var(--fg-muted);font-weight:500">/ ${fmtNum(m.counts.observations)} obs</span></span>
-      <span class="kpi-sub ok">${semanticCount} distilled semantic · ${m.derived.missingEmbeddings} missing embeddings</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Ingest Policy Noise Blocked</span>
-      <span class="kpi-val">${dropPct}%</span>
-      <span class="kpi-sub">${fmtNum(ing.droppedByPolicy)} dropped · ${fmtNum(ing.stored)} stored · ${ing.failed} failed</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">SQLite Storage &amp; Spool</span>
-      <span class="kpi-val">${fmtBytes(m.storage.databaseBytes)}</span>
-      <span class="kpi-sub">${fmtBytes(m.storage.reclaimableBytes)} reclaimable · spool ${m.spool.pending}/${m.spool.capacity}</span>
-    </div>
-  `;
+  document.getElementById("memory-kpis").innerHTML = [
+    kpiTile(
+      "kpi_mem_server",
+      m.online ? `Online v${escapeHtml(m.version || "?")}` : "Offline",
+      `${escapeHtml(m.derived.embedModel)} (${m.derived.embedDim}d) · LLM: ${escapeHtml(m.derived.llmStatus)}`,
+      "mem_server",
+      m.online ? "ok" : "warn"
+    ),
+    kpiTile(
+      "kpi_mem_pages",
+      `${fmtNum(m.counts.pagesLatest)} <span style="font-size:0.9rem;color:var(--fg-muted);font-weight:500">/ ${fmtNum(m.counts.observations)} obs</span>`,
+      `${semanticCount} semantic · ${m.derived.missingEmbeddings} missing embeddings`,
+      "mem_pages",
+      "ok"
+    ),
+    kpiTile(
+      "kpi_mem_noise",
+      `${dropPct}%`,
+      `${fmtNum(ing.droppedByPolicy)} dropped · ${fmtNum(ing.stored)} stored · ${ing.failed} failed`,
+      "mem_noise"
+    ),
+    kpiTile(
+      "kpi_mem_storage",
+      fmtBytes(m.storage.databaseBytes),
+      `${fmtBytes(m.storage.reclaimableBytes)} reclaimable · spool ${m.spool.pending}/${m.spool.capacity}`,
+      "mem_storage"
+    ),
+  ].join("");
 
   renderMemoryGraph(document.getElementById("chart-memory-graph"), m.graph, {
     onSelectPage: (relPath, title) => openWikiPage(relPath, title),
@@ -446,25 +1093,27 @@ function renderWikiTable() {
     return true;
   });
 
-  document.getElementById("wiki-sub").textContent = `Showing ${filtered.length} of ${m.wikiPages.length} stored wiki pages. Click any row to read its full Markdown.`;
+  document.getElementById("wiki-sub").textContent = state.lang === "pt"
+    ? `Exibindo ${filtered.length} de ${m.wikiPages.length} páginas da wiki. Clique em qualquer linha para ler o Markdown.`
+    : `Showing ${filtered.length} of ${m.wikiPages.length} stored wiki pages. Click any row to read its full Markdown.`;
   const tbody = document.getElementById("wiki-tbody");
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--fg-muted);padding:20px">No wiki pages match your search.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--fg-muted);padding:20px">${state.lang === "pt" ? "Nenhuma página encontrada." : "No wiki pages match your search."}</td></tr>`;
     return;
   }
 
   tbody.innerHTML = filtered
     .map((p) => {
       const isDistilled = p.tier === "semantic" && !p.isHeuristic;
-      const tagsHtml = [...p.tags, ...p.entities].slice(0, 4).map((t) => `<span class="pill">${escapeHtml(t)}</span>`).join(" ");
+      const tagsHtml = [...p.tags, ...p.entities].slice(0, 4).map((tag) => `<span class="pill">${escapeHtml(tag)}</span>`).join(" ");
       return `
         <tr class="clickable" data-rel="${escapeHtml(p.relPath)}" data-title="${escapeHtml(p.title)}">
-          <td data-label="Title"><strong>${escapeHtml(p.title)}</strong><div class="meta-line">${escapeHtml(p.relPath)}</div></td>
-          <td data-label="Project"><span class="pill accent">${escapeHtml(p.project)}</span></td>
-          <td data-label="Tier / Kind"><span class="pill ${isDistilled ? "ok" : "warn"}">${isDistilled ? "Distilled" : "Session Stub"}</span></td>
-          <td data-label="Tags">${tagsHtml || "—"}</td>
-          <td data-label="Words" class="num mono">${fmtNum(p.words)}</td>
-          <td data-label="Updated" class="mono">${escapeHtml(String(p.updatedAt || "").slice(0, 10))}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_wiki_title"))}"><strong>${escapeHtml(p.title)}</strong><div class="meta-line">${escapeHtml(p.relPath)}</div></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_wiki_project"))}"><span class="pill accent">${escapeHtml(p.project)}</span></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_wiki_tier"))}"><span class="pill ${isDistilled ? "ok" : "warn"}">${isDistilled ? "Distilled" : "Session Stub"}</span></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_wiki_tags"))}">${tagsHtml || "—"}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_wiki_words"))}" class="num mono">${fmtNum(p.words)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_date"))}" class="mono">${escapeHtml(String(p.updatedAt || "").slice(0, 10))}</td>
         </tr>
       `;
     })
@@ -479,7 +1128,7 @@ async function openWikiPage(relPath, title) {
   const dlg = document.getElementById("wiki-dialog");
   document.getElementById("wiki-dialog-title").textContent = title || "Wiki Page";
   document.getElementById("wiki-dialog-path").textContent = relPath;
-  document.getElementById("wiki-dialog-body").textContent = "Loading page…";
+  document.getElementById("wiki-dialog-body").textContent = state.lang === "pt" ? "Carregando página…" : "Loading page…";
   dlg.showModal();
   try {
     const res = await fetch(`/api/memory/page?path=${encodeURIComponent(relPath)}`);
@@ -490,46 +1139,30 @@ async function openWikiPage(relPath, title) {
   }
 }
 
-// --- VIEW 3: ENVIRONMENT & STACK ---
+// --- VIEW 4: ENVIRONMENT & STACK ---
 function renderEnvironment() {
   const env = state.snapshot.environment;
-  const okTools = env.toolchain.filter((t) => t.status === "ok").length;
+  const okTools = env.toolchain.filter((x) => x.status === "ok").length;
   const totalSkills = env.plugins.reduce((s, p) => s + p.skills, 0);
   const slashSkills = env.plugins.reduce((s, p) => s + p.slashOnly, 0);
   const ruleTokens = env.rules.reduce((s, r) => s + r.estTokens, 0);
 
-  document.getElementById("env-kpis").innerHTML = `
-    <div class="kpi-tile">
-      <span class="kpi-label">CLI Toolchain Ready</span>
-      <span class="kpi-val">${okTools} / ${env.toolchain.length}</span>
-      <span class="kpi-sub ${okTools === env.toolchain.length ? "ok" : "warn"}">Fast local feedback loops (&lt; 100 ms)</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Installed Plugins</span>
-      <span class="kpi-val">${env.plugins.length}</span>
-      <span class="kpi-sub">${totalSkills} skills (${slashSkills} slash-only at 0 fixed tok)</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Global Rules Footprint</span>
-      <span class="kpi-val">~${fmtNum(ruleTokens)} tok</span>
-      <span class="kpi-sub">${env.rules.length} active rule file(s)</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Deterministic Hooks</span>
-      <span class="kpi-val">${env.hooks.length}</span>
-      <span class="kpi-sub ok">0 AI tokens per trigger</span>
-    </div>
-  `;
+  document.getElementById("env-kpis").innerHTML = [
+    kpiTile("env_tools_title", `${okTools} / ${env.toolchain.length}`, "Fast local feedback loops (&lt; 100 ms)", "env_toolchain", okTools === env.toolchain.length ? "ok" : "warn"),
+    kpiTile("env_plugins_title", String(env.plugins.length), `${totalSkills} skills (${slashSkills} slash-only · 0 tok)`, "env_plugins"),
+    kpiTile("env_rules_title", `~${fmtNum(ruleTokens)} tok`, `${env.rules.length} active rule file(s)`, "env_rules"),
+    kpiTile("env_hooks_title", String(env.hooks.length), "0 AI tokens per trigger", "env_hooks", "ok"),
+  ].join("");
 
   document.getElementById("toolchain-grid").innerHTML = env.toolchain
     .map(
-      (t) => `
+      (tool) => `
       <div class="tool-cell">
         <div class="tool-head">
-          <span class="tool-name">${escapeHtml(t.name)}</span>
-          <span class="pill ${t.status === "ok" ? "ok" : "err"}">${t.status === "ok" ? "OK" : "Missing"}</span>
+          <span class="tool-name">${escapeHtml(tool.name)}</span>
+          <span class="pill ${tool.status === "ok" ? "ok" : "err"}">${tool.status === "ok" ? "OK" : "Missing"}</span>
         </div>
-        <span class="tool-ver">${escapeHtml(t.version || "not on PATH")} · ${escapeHtml(t.category)}</span>
+        <span class="tool-ver">${escapeHtml(tool.version || "not on PATH")} · ${escapeHtml(tool.category)}</span>
       </div>
     `
     )
@@ -541,8 +1174,8 @@ function renderEnvironment() {
       <tr>
         <td data-label="Plugin"><strong class="mono">${escapeHtml(p.name)}</strong></td>
         <td data-label="Harness"><span class="pill">${escapeHtml(p.harness)}</span></td>
-        <td data-label="Total Skills" class="num mono">${p.skills}</td>
-        <td data-label="Slash-Only (0 tok)" class="num mono"><span class="pill ${p.slashOnly > 0 ? "ok" : ""}">${p.slashOnly}</span></td>
+        <td data-label="Skills" class="num mono">${p.skills}</td>
+        <td data-label="Slash-Only" class="num mono"><span class="pill ${p.slashOnly > 0 ? "ok" : ""}">${p.slashOnly}</span></td>
         <td data-label="Hooks" class="num mono">${p.hooks}</td>
       </tr>
     `
@@ -575,31 +1208,15 @@ function renderEnvironment() {
   host.innerHTML = [...ruleRows, ...hookRows].join("") || `<p class="empty-hint">No global rules or hooks detected.</p>`;
 }
 
-// --- VIEW 4: DISK & RETENTION ---
+// --- VIEW 5: DISK & RETENTION ---
 function renderDisk() {
   const d = state.snapshot.environment.disk;
-  document.getElementById("disk-kpis").innerHTML = `
-    <div class="kpi-tile">
-      <span class="kpi-label">Free Disk Space</span>
-      <span class="kpi-val">${d.freeDiskGB !== null ? `${d.freeDiskGB} GB` : "—"}</span>
-      <span class="kpi-sub">Active local volume</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Agent Session Footprint</span>
-      <span class="kpi-val">${d.brainTotalMB} MB</span>
-      <span class="kpi-sub">${d.brainSessions} session folders indexed</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Distilled in ai-memory</span>
-      <span class="kpi-val">${d.distilledCount}</span>
-      <span class="kpi-sub ok">${d.rawStubCount} raw stub(s) blocked by gate</span>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">User Sessions Pending Distill</span>
-      <span class="kpi-val">${d.pendingUserDistill}</span>
-      <span class="kpi-sub ${d.pendingUserDistill === 0 ? "ok" : "warn"}">${d.pendingUserDistill === 0 ? "All older sessions preserved" : "Run extract-session-digest.mjs"}</span>
-    </div>
-  `;
+  document.getElementById("disk-kpis").innerHTML = [
+    kpiTile("kpi_disk_brain", `${d.brainTotalMB} MB`, `${d.brainSessions} session folders · free ${d.freeDiskGB ?? "—"} GB`, "disk_brain"),
+    kpiTile("kpi_disk_distilled", String(d.distilledCount), `${d.rawStubCount} raw stub(s) protected by gate`, "disk_distilled", "ok"),
+    kpiTile("kpi_disk_pending", String(d.pendingUserDistill), d.pendingUserDistill === 0 ? "All older sessions preserved" : "Run extract-session-digest.mjs", "disk_pending", d.pendingUserDistill === 0 ? "ok" : "warn"),
+    kpiTile("kpi_disk_subagents", String(d.subagentCount ?? 0), "Skipped at 0 AI tokens", "disk_inventory"),
+  ].join("");
 }
 
 // --- Master Render ---
@@ -607,12 +1224,12 @@ function renderSidebarMeta() {
   const snap = state.snapshot;
   const dot = document.getElementById("hub-mode-dot");
   dot.className = `status-dot${snap.mode === "demo" ? " demo" : ""}`;
-  document.getElementById("hub-mode-label").textContent = snap.mode === "demo" ? "Demo Mode (Synthetic)" : "Live Local Telemetry";
+  document.getElementById("hub-mode-label").textContent = snap.mode === "demo" ? t(state.lang, "mode_demo") : t(state.lang, "mode_live");
   document.getElementById("hub-host-meta").textContent = `${snap.host.platform} · ${snap.host.nodeVersion}`;
-  document.getElementById("hub-updated-at").textContent = `Updated ${new Date(snap.generatedAt).toLocaleTimeString()}`;
+  document.getElementById("hub-updated-at").textContent = `${t(state.lang, "updated_at")} ${new Date(snap.generatedAt).toLocaleTimeString()}`;
 
   document.getElementById("nav-memory-badge").textContent = snap.aiMemory.online ? String(snap.aiMemory.counts.pagesLatest) : "off";
-  const okTools = snap.environment.toolchain.filter((t) => t.status === "ok").length;
+  const okTools = snap.environment.toolchain.filter((x) => x.status === "ok").length;
   document.getElementById("nav-tools-badge").textContent = `${okTools}/${snap.environment.toolchain.length}`;
 }
 
@@ -621,6 +1238,7 @@ function renderAll() {
   renderSidebarMeta();
   renderFilterStrip();
   renderOverview();
+  renderCosts();
   renderMemory();
   renderEnvironment();
   renderDisk();
@@ -629,12 +1247,14 @@ function renderAll() {
 async function loadSnapshot(force = false) {
   const btn = document.getElementById("btn-refresh");
   btn.disabled = true;
+  const isFirst = !state.snapshot;
   try {
     const res = await fetch(force ? "/api/snapshot?refresh=1" : "/api/snapshot");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     state.snapshot = await res.json();
+    if (isFirst) initLanguage(state.snapshot.mode === "demo");
     renderAll();
-    if (force) setBanner("Live telemetry refreshed.", "ok");
+    if (force) setBanner(state.lang === "pt" ? "Telemetria atualizada." : "Live telemetry refreshed.", "ok");
   } catch (err) {
     setBanner(`Failed to load telemetry: ${err.message}`, "err");
   } finally {
@@ -644,14 +1264,14 @@ async function loadSnapshot(force = false) {
 
 // --- Event Wiring ---
 function setView(view, updateHash = true) {
-  if (!VIEW_TITLES[view]) return;
+  if (!VIEW_TITLE_KEYS[view]) return;
   state.view = view;
   document.querySelectorAll(".nav-item").forEach((b) => {
     if (b.dataset.view === view) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
   document.querySelectorAll(".view-pane").forEach((p) => { p.hidden = p.dataset.viewPane !== view; });
-  document.getElementById("view-title").textContent = VIEW_TITLES[view];
+  document.getElementById("view-title").textContent = t(state.lang, VIEW_TITLE_KEYS[view]);
   document.getElementById("sidebar").classList.remove("open");
   if (updateHash && window.location.hash !== `#${view}`) {
     history.replaceState(null, "", `#${view}`);
@@ -659,7 +1279,6 @@ function setView(view, updateHash = true) {
 }
 
 function bindControls() {
-  // Navigation
   const sidebar = document.getElementById("sidebar");
   document.getElementById("btn-menu").addEventListener("click", () => sidebar.classList.toggle("open"));
   document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -667,7 +1286,71 @@ function bindControls() {
   });
   window.addEventListener("hashchange", () => {
     const h = window.location.hash.replace(/^#/, "");
-    if (VIEW_TITLES[h] && h !== state.view) setView(h, false);
+    if (VIEW_TITLE_KEYS[h] && h !== state.view) setView(h, false);
+  });
+
+  // Language toggle (PT / EN)
+  document.getElementById("lang-group").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-lang]");
+    if (!b) return;
+    state.lang = b.dataset.lang;
+    try { localStorage.setItem(STORAGE_LANG, state.lang); } catch { /* ignore */ }
+    applyLanguage();
+    renderAll();
+  });
+
+  // Currency toggle (BRL / USD)
+  document.getElementById("currency-group").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-currency]");
+    if (!b) return;
+    state.currency = b.dataset.currency;
+    try { localStorage.setItem(STORAGE_CURRENCY, state.currency); } catch { /* ignore */ }
+    applyLanguage();
+    renderOverview();
+    renderCosts();
+  });
+
+  // Editable FX rate
+  document.getElementById("fx-rate-input").addEventListener("change", (e) => {
+    const v = Number(e.target.value);
+    if (!Number.isFinite(v) || v <= 0.1 || v > 50) return;
+    state.overrides.usdToBrl = v;
+    saveOverrides();
+    renderOverview();
+    renderCosts();
+  });
+
+  // Refresh Daily Quotes
+  document.getElementById("btn-refresh-rates").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/pricing?refresh=1");
+      const rates = await res.json();
+      if (!res.ok) throw new Error(rates.error || `HTTP ${res.status}`);
+      state.snapshot.pricing = rates;
+      renderOverview();
+      renderCosts();
+      setBanner(
+        state.lang === "pt"
+          ? `Cotações atualizadas (${rates.priceSource} · 1 USD = R$ ${rates.usdToBrl}).`
+          : `Daily quotes refreshed (${rates.priceSource} · 1 USD = R$ ${rates.usdToBrl}).`,
+        "ok"
+      );
+    } catch (err) {
+      setBanner(`Quote refresh failed: ${err.message}`, "err");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Reset Custom Overrides
+  document.getElementById("btn-reset-rates").addEventListener("click", () => {
+    state.overrides = { usdToBrl: null, models: {} };
+    saveOverrides();
+    renderOverview();
+    renderCosts();
+    setBanner(state.lang === "pt" ? "Overrides manuais restaurados para a cotação do dia." : "Custom rate overrides reset to daily quotes.", "ok");
   });
 
   // Period segmented control
@@ -748,7 +1431,7 @@ function bindControls() {
     const btn = e.currentTarget;
     btn.disabled = true;
     const host = document.getElementById("disk-inventory-host");
-    host.innerHTML = `<p class="empty-hint">Running read-only inventory scan (0 AI tokens, zero files modified)…</p>`;
+    host.innerHTML = `<p class="empty-hint">${state.lang === "pt" ? "Executando inventário somente-leitura (0 tokens de IA, nenhum arquivo alterado)…" : "Running read-only inventory scan (0 AI tokens, zero files modified)…"}</p>`;
     try {
       const res = await fetch("/api/action/disk-inventory", { method: "POST", headers: { "X-Hub-Action": "1" } });
       const data = await res.json();
@@ -763,7 +1446,7 @@ function bindControls() {
           <div class="attr-item"><span class="attr-k">All Brain Sessions (Tier B)</span><span class="attr-v">${s.allBrainMB ?? s.brainTotalMB ?? 0} MB</span></div>
           <div class="attr-item"><span class="attr-k">User Sessions Pending Distill</span><span class="attr-v">${s.pendingUserDistill ?? 0}</span></div>
         </div>
-        <p class="panel-sub">To clean Tier A safely at 0 tokens: <code class="mono">pwsh -NoProfile -File scripts/ai-clean-all.ps1 -RoutineTierA -KeepDays 14</code></p>
+        <p class="panel-sub">Tier A (0 tokens): <code class="mono">pwsh -NoProfile -File scripts/ai-clean-all.ps1 -RoutineTierA -KeepDays 14</code></p>
       `;
     } catch (err) {
       host.innerHTML = `<p class="empty-hint">Scan failed: ${escapeHtml(err.message)}</p>`;
@@ -773,9 +1456,12 @@ function bindControls() {
   });
 }
 
+loadOverrides();
 initTheme();
+initLanguage(false);
 initDialogFallbacks();
+initInfoToggletips();
 bindControls();
 const initialView = new URLSearchParams(window.location.search).get("view") || window.location.hash.replace(/^#/, "");
-if (VIEW_TITLES[initialView]) setView(initialView, false);
+if (VIEW_TITLE_KEYS[initialView]) setView(initialView, false);
 loadSnapshot(false);

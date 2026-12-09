@@ -8,6 +8,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { collectLiveSnapshot, normalizeModel } from "./collector.mjs";
+import { buildOfflineRates, resolveModelRate } from "./pricing.mjs";
 import { createHubServer } from "./server.mjs";
 
 function req(port, reqPath, { method = "GET", headers = {} } = {}) {
@@ -31,7 +32,7 @@ try {
   assert.deepEqual(normalizeModel("gemini-4-hydrogen-tiered-high").tier, "Fast");
   assert.deepEqual(normalizeModel("claude-haiku-4-5").tier, "Fast");
   assert.deepEqual(normalizeModel("claude-opus-5-5-high").tier, "Frontier");
-  console.log("[PASS] 1/6 Model normalization & tier classification");
+  console.log("[PASS] 1/7 Model normalization & tier classification");
 
   // 2. Isolated dual-harness collector test (Antigravity + Claude Code + Wiki Graph)
   const brainDir = path.join(tmpRoot, "brain");
@@ -82,7 +83,7 @@ try {
   assert.equal(ccRec.tier, "Fast");
   assert.equal(liveSnap.aiMemory.wikiPages.length, 1);
   assert.ok(liveSnap.aiMemory.graph.nodes.length >= 3, "Knowledge graph should include project, page, and tags");
-  console.log("[PASS] 2/6 Isolated dual-harness collector (Antigravity + Claude Code + Wiki Graph)");
+  console.log("[PASS] 2/7 Isolated dual-harness collector (Antigravity + Claude Code + Wiki Graph)");
 
   // 3. Spin up demo server on ephemeral loopback port
   const server = createHubServer({ demo: true });
@@ -100,7 +101,8 @@ try {
     assert.equal(demoData.mode, "demo");
     assert.ok(demoData.records.length >= 15);
     assert.ok(demoData.aiMemory.graph.nodes.length >= 10);
-    console.log("[PASS] 3/6 Demo server serves HTML + rich telemetry snapshot");
+    assert.ok(demoData.pricing && demoData.pricing.usdToBrl > 1, "Snapshot should include pricing & FX rate");
+    console.log("[PASS] 3/7 Demo server serves HTML + rich telemetry snapshot + pricing");
 
     // 4. Wiki page reader & path-traversal rejection
     const okPage = await req(port, "/api/memory/page?path=_global/notes/archive/api-rate-limiter-architecture.md");
@@ -109,7 +111,7 @@ try {
 
     const badTraversal = await req(port, "/api/memory/page?path=../../etc/passwd");
     assert.equal(badTraversal.status, 404);
-    console.log("[PASS] 4/6 Wiki reader & path-traversal guard");
+    console.log("[PASS] 4/7 Wiki reader & path-traversal guard");
 
     // 5. Security guards: DNS rebinding Host rejection + CSRF header on POST actions
     const badHost = await req(port, "/api/snapshot", { headers: { Host: "evil.example.com" } });
@@ -123,7 +125,7 @@ try {
       headers: { "X-Hub-Action": "1", Origin: "https://evil.example.com" },
     });
     assert.equal(badOrigin.status, 403);
-    console.log("[PASS] 5/6 Loopback Host & POST CSRF/Origin security guards");
+    console.log("[PASS] 5/7 Loopback Host & POST CSRF/Origin security guards");
 
     // 6. Valid safe POST actions in demo mode
     const compactOk = await req(port, "/api/action/compact-memory", {
@@ -139,12 +141,29 @@ try {
     });
     assert.equal(diskOk.status, 200);
     assert.equal(JSON.parse(diskOk.body).ok, true);
-    console.log("[PASS] 6/6 Safe POST actions (compact-memory & read-only disk-inventory)");
+    console.log("[PASS] 6/7 Safe POST actions (compact-memory & read-only disk-inventory)");
+
+    // 7. Daily pricing engine, model-rate fallback resolution, /api/pricing & i18n asset
+    const pricingRes = await req(port, "/api/pricing");
+    assert.equal(pricingRes.status, 200);
+    const pricingData = JSON.parse(pricingRes.body);
+    assert.ok(pricingData.usdToBrl > 1 && pricingData.models["Gemini 4 Neon"]?.in1M > 0);
+    const exactRate = resolveModelRate("Gemini 4 Neon", "Frontier", pricingData.models);
+    assert.equal(exactRate.resolvedFrom, "Gemini 4 Neon");
+    const familyRate = resolveModelRate("claude-sonnet-4-6-custom", "Balanced", pricingData.models);
+    assert.equal(familyRate.resolvedFrom, "Claude Sonnet");
+    const tierRate = resolveModelRate("mystery-local-llm", "Fast", pricingData.models);
+    assert.equal(tierRate.matchType, "tier-fallback");
+    assert.ok(buildOfflineRates().usdToBrl > 1);
+    const i18nRes = await req(port, "/i18n.js");
+    assert.equal(i18nRes.status, 200);
+    assert.ok(i18nRes.body.includes("term_cache_read"));
+    console.log("[PASS] 7/7 Daily pricing engine, model-rate mapping, /api/pricing & EN/PT-BR i18n");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 
-  console.log("\nALL 6/6 CONTROL HUB TESTS PASSED.");
+  console.log("\nALL 7/7 CONTROL HUB TESTS PASSED.");
 } finally {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 }

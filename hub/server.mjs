@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { collectLiveSnapshot, defaultPaths, readSafeWikiPage } from "./collector.mjs";
 import { buildDemoSnapshot, getDemoPageContent } from "./demo-data.mjs";
+import { buildOfflineRates, getDailyMarketRates } from "./pricing.mjs";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -66,17 +67,23 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
-export function createHubServer({ demo = false, customPaths = {} } = {}) {
+export function createHubServer({ demo = false, offlinePricing = false, customPaths = {} } = {}) {
   let cachedSnapshot = null;
   let cachedAt = 0;
   const CACHE_TTL_MS = 12_000;
   const paths = { ...defaultPaths(), ...customPaths };
 
+  async function getPricing(force = false) {
+    if (demo || offlinePricing) return buildOfflineRates();
+    return getDailyMarketRates({ force });
+  }
+
   async function getSnapshot(force = false) {
-    if (demo) return buildDemoSnapshot();
+    if (demo) return { ...buildDemoSnapshot(), pricing: buildOfflineRates() };
     const now = Date.now();
     if (!force && cachedSnapshot && now - cachedAt < CACHE_TTL_MS) return cachedSnapshot;
-    cachedSnapshot = await collectLiveSnapshot(customPaths);
+    const [snap, pricing] = await Promise.all([collectLiveSnapshot(customPaths), getPricing(force)]);
+    cachedSnapshot = { ...snap, pricing };
     cachedAt = Date.now();
     return cachedSnapshot;
   }
@@ -96,6 +103,15 @@ export function createHubServer({ demo = false, customPaths = {} } = {}) {
         const force = url.searchParams.get("refresh") === "1";
         const snap = await getSnapshot(force);
         sendJson(res, 200, snap);
+        return;
+      }
+
+      // API: Daily live token pricing + USD->BRL exchange rate (24h cached)
+      if (req.method === "GET" && pathname === "/api/pricing") {
+        const force = url.searchParams.get("refresh") === "1";
+        const rates = await getPricing(force);
+        if (cachedSnapshot) cachedSnapshot = { ...cachedSnapshot, pricing: rates };
+        sendJson(res, 200, rates);
         return;
       }
 
@@ -200,7 +216,9 @@ export function createHubServer({ demo = false, customPaths = {} } = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const opts = parseCli(process.argv.slice(2));
   if (opts.jsonSnapshot) {
-    const snap = opts.demo ? buildDemoSnapshot() : await collectLiveSnapshot();
+    const snap = opts.demo
+      ? { ...buildDemoSnapshot(), pricing: buildOfflineRates() }
+      : { ...(await collectLiveSnapshot()), pricing: await getDailyMarketRates() };
     process.stdout.write(JSON.stringify(snap, null, 2) + "\n");
     process.exit(0);
   }

@@ -68,45 +68,61 @@ export function escapeHtml(str) {
     .replaceAll('"', "&quot;");
 }
 
-// 1. Stacked Interactive Time-Series Bar Chart
-export function renderTimeSeriesChart(container, legendEl, days, { metric, selectedDay, onSelectDay, tooltip }) {
+function infoBtnHtml(infoKey, label = "Info") {
+  return `<button type="button" class="info-btn" data-info="${escapeHtml(infoKey)}" aria-label="${escapeHtml(label)}" aria-expanded="false">i</button>`;
+}
+
+// 1. Stacked Interactive Time-Series Bar Chart (Tokens OR Spend)
+export function renderTimeSeriesChart(
+  container,
+  legendEl,
+  days,
+  { metric, selectedDay, onSelectDay, tooltip, formatVal = fmtNum, seriesConfig = null, legendLabels = null, tooltipBuilder = null }
+) {
   container.innerHTML = "";
-  if (metric === "total") {
+  const lbl = legendLabels || { cache: "Cache Read", uncached: "Uncached Input", output: "Output", calls: "Model Calls" };
+  if (seriesConfig) {
+    legendEl.innerHTML = seriesConfig
+      .map((s) => `<span class="leg-item"><i class="swatch ${s.swatch}"></i>${escapeHtml(s.label)}${s.infoKey ? infoBtnHtml(s.infoKey, s.label) : ""}</span>`)
+      .join("");
+  } else if (metric === "total") {
     legendEl.innerHTML = `
-      <span class="leg-item"><i class="swatch sw-cobalt"></i>Cache Read</span>
-      <span class="leg-item"><i class="swatch sw-emerald"></i>Uncached Input</span>
-      <span class="leg-item"><i class="swatch sw-amber"></i>Output</span>
+      <span class="leg-item"><i class="swatch sw-cobalt"></i>${escapeHtml(lbl.cache)}${infoBtnHtml("term_cache_read", lbl.cache)}</span>
+      <span class="leg-item"><i class="swatch sw-emerald"></i>${escapeHtml(lbl.uncached)}${infoBtnHtml("term_uncached_input", lbl.uncached)}</span>
+      <span class="leg-item"><i class="swatch sw-amber"></i>${escapeHtml(lbl.output)}${infoBtnHtml("term_output", lbl.output)}</span>
     `;
   } else if (metric === "active") {
     legendEl.innerHTML = `
-      <span class="leg-item"><i class="swatch sw-emerald"></i>Uncached Input</span>
-      <span class="leg-item"><i class="swatch sw-amber"></i>Output</span>
+      <span class="leg-item"><i class="swatch sw-emerald"></i>${escapeHtml(lbl.uncached)}${infoBtnHtml("term_uncached_input", lbl.uncached)}</span>
+      <span class="leg-item"><i class="swatch sw-amber"></i>${escapeHtml(lbl.output)}${infoBtnHtml("term_output", lbl.output)}</span>
     `;
   } else {
-    legendEl.innerHTML = `<span class="leg-item"><i class="swatch sw-cobalt"></i>Model Calls (Steps)</span>`;
+    legendEl.innerHTML = `<span class="leg-item"><i class="swatch sw-cobalt"></i>${escapeHtml(lbl.calls)}${infoBtnHtml("kpi_calls", lbl.calls)}</span>`;
   }
 
   if (!days.length) {
-    container.innerHTML = `<p class="empty-hint">No token activity matches the active cross-filters.</p>`;
+    container.innerHTML = `<p class="empty-hint">No data matches the active cross-filters.</p>`;
     return;
   }
 
-  const width = Math.max(520, days.length * 46 + 70);
+  const width = Math.max(520, days.length * 46 + 78);
   const height = 228;
-  const pad = { top: 14, right: 16, bottom: 34, left: 54 };
+  const pad = { top: 14, right: 16, bottom: 34, left: 66 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const valueOf = (d) =>
-    metric === "total" ? d.input + d.cache + d.output : metric === "active" ? d.input + d.output : d.steps;
-  const maxVal = Math.max(1, ...days.map(valueOf));
+  const valueOf = (d) => {
+    if (seriesConfig) return seriesConfig.reduce((s, cfg) => s + (d[cfg.key] || 0), 0);
+    return metric === "total" ? d.input + d.cache + d.output : metric === "active" ? d.input + d.output : d.steps;
+  };
+  const maxVal = Math.max(0.0001, ...days.map(valueOf));
 
   const svg = el("svg", {
     viewBox: `0 0 ${width} ${height}`,
     width: "100%",
     height,
     role: "img",
-    "aria-label": "Token consumption over time",
+    "aria-label": "Daily time series chart",
   });
 
   // Gridlines + Y-axis labels
@@ -115,7 +131,7 @@ export function renderTimeSeriesChart(container, legendEl, days, { metric, selec
     const y = pad.top + plotH * (1 - frac);
     svg.appendChild(el("line", { x1: pad.left, x2: width - pad.right, y1: y, y2: y, stroke: "var(--border)", "stroke-dasharray": i === 0 ? "" : "3 3" }));
     svg.appendChild(
-      el("text", { x: pad.left - 8, y: y + 4, "text-anchor": "end", fill: "var(--fg-subtle)", "font-size": 11, "font-family": "var(--font-mono)" }, fmtNum(maxVal * frac))
+      el("text", { x: pad.left - 8, y: y + 4, "text-anchor": "end", fill: "var(--fg-subtle)", "font-size": 12, "font-family": "var(--font-mono)" }, formatVal(maxVal * frac))
     );
   }
 
@@ -124,7 +140,6 @@ export function renderTimeSeriesChart(container, legendEl, days, { metric, selec
 
   days.forEach((d, idx) => {
     const x = pad.left + idx * slotW + (slotW - barW) / 2;
-    const total = valueOf(d);
     const isSel = selectedDay === d.day;
     const g = el("g", { cursor: "pointer", opacity: selectedDay && !isSel ? "0.42" : "1" });
 
@@ -132,8 +147,9 @@ export function renderTimeSeriesChart(container, legendEl, days, { metric, selec
     g.appendChild(el("rect", { x: pad.left + idx * slotW, y: pad.top, width: slotW, height: plotH, fill: isSel ? "var(--primary-tint)" : "transparent" }));
 
     let curY = pad.top + plotH;
-    const stacks =
-      metric === "total"
+    const stacks = seriesConfig
+      ? seriesConfig.map((cfg) => ({ val: d[cfg.key] || 0, color: cfg.color }))
+      : metric === "total"
         ? [
             { val: d.cache, color: "var(--s-cobalt)" },
             { val: d.input, color: "var(--s-emerald)" },
@@ -160,20 +176,25 @@ export function renderTimeSeriesChart(container, legendEl, days, { metric, selec
     const labelStep = Math.max(1, Math.ceil(days.length / 10));
     if (idx % labelStep === 0 || idx === days.length - 1 || isSel) {
       svg.appendChild(
-        el("text", { x: x + barW / 2, y: height - 10, "text-anchor": "middle", fill: isSel ? "var(--primary)" : "var(--fg-muted)", "font-size": 11, "font-family": "var(--font-mono)" }, d.day.slice(5))
+        el("text", { x: x + barW / 2, y: height - 10, "text-anchor": "middle", fill: isSel ? "var(--primary)" : "var(--fg-muted)", "font-size": 12, "font-family": "var(--font-mono)" }, d.day.slice(5))
       );
     }
 
-    const hitPct = d.input + d.cache > 0 ? ((d.cache / (d.input + d.cache)) * 100).toFixed(1) : "0.0";
-    g.addEventListener("pointerenter", (ev) =>
-      tooltip.show(ev, `${d.day} (click to filter)`, [
-        ["Cache Read", fmtNum(d.cache)],
-        ["Uncached Input", fmtNum(d.input)],
-        ["Output", fmtNum(d.output)],
-        ["Cache Hit Rate", `${hitPct}%`],
-        ["Model Calls", fmtNum(d.steps)],
-      ])
-    );
+    g.addEventListener("pointerenter", (ev) => {
+      if (tooltipBuilder) {
+        const [title, rows] = tooltipBuilder(d);
+        tooltip.show(ev, title, rows);
+      } else {
+        const hitPct = d.input + d.cache > 0 ? ((d.cache / (d.input + d.cache)) * 100).toFixed(1) : "0.0";
+        tooltip.show(ev, `${d.day}`, [
+          [lbl.cache, fmtNum(d.cache)],
+          [lbl.uncached, fmtNum(d.input)],
+          [lbl.output, fmtNum(d.output)],
+          ["Cache Hit", `${hitPct}%`],
+          [lbl.calls, fmtNum(d.steps)],
+        ]);
+      }
+    });
     g.addEventListener("pointermove", (ev) => tooltip.move(ev));
     g.addEventListener("pointerleave", () => tooltip.hide());
     g.addEventListener("click", () => onSelectDay(d.day));
@@ -183,8 +204,8 @@ export function renderTimeSeriesChart(container, legendEl, days, { metric, selec
   container.appendChild(svg);
 }
 
-// 2. Interactive Donut Chart for Model Mix
-export function renderDonutChart(donutHost, listHost, items, { selectedModel, onSelectModel, tooltip, centerLabel }) {
+// 2. Interactive Donut Chart for Model Mix (Tokens OR Spend)
+export function renderDonutChart(donutHost, listHost, items, { selectedModel, onSelectModel, tooltip, centerLabel, formatVal = fmtNum }) {
   donutHost.innerHTML = "";
   listHost.innerHTML = "";
 
@@ -193,7 +214,7 @@ export function renderDonutChart(donutHost, listHost, items, { selectedModel, on
     return;
   }
 
-  const total = items.reduce((s, it) => s + it.value, 0) || 1;
+  const total = items.reduce((s, it) => s + it.value, 0) || 0.0001;
   const size = 152;
   const cx = size / 2;
   const cy = size / 2;
@@ -201,7 +222,7 @@ export function renderDonutChart(donutHost, listHost, items, { selectedModel, on
   const strokeW = 20;
   const circ = 2 * Math.PI * r;
 
-  const svg = el("svg", { viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: "img", "aria-label": "Model token distribution" });
+  const svg = el("svg", { viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: "img", "aria-label": "Model distribution" });
   svg.appendChild(el("circle", { cx, cy, r, fill: "none", stroke: "var(--border)", "stroke-width": strokeW }));
 
   let offset = 0;
@@ -228,7 +249,7 @@ export function renderDonutChart(donutHost, listHost, items, { selectedModel, on
     seg.addEventListener("pointerenter", (ev) =>
       tooltip.show(ev, `${it.label} (${it.tier})`, [
         ["Share", `${(frac * 100).toFixed(1)}%`],
-        ["Metric", fmtNum(it.value)],
+        ["Value", formatVal(it.value)],
         ["Calls", fmtNum(it.steps)],
         ["Cache Hit", `${it.cacheHitPct.toFixed(1)}%`],
       ])
@@ -246,13 +267,13 @@ export function renderDonutChart(donutHost, listHost, items, { selectedModel, on
     btn.innerHTML = `
       <span class="swatch" style="background:${color}"></span>
       <span class="model-row-name">${escapeHtml(it.label)}</span>
-      <span class="model-row-val">${(frac * 100).toFixed(0)}% · ${fmtNum(it.value)}</span>
+      <span class="model-row-val">${(frac * 100).toFixed(0)}% · ${escapeHtml(formatVal(it.value))}</span>
     `;
     btn.addEventListener("click", () => onSelectModel(it.label));
     listHost.appendChild(btn);
   });
 
-  svg.appendChild(el("text", { x: cx, y: cy - 2, "text-anchor": "middle", fill: "var(--fg)", "font-size": 14, "font-weight": 700, "font-family": "var(--font-mono)" }, fmtNum(total)));
+  svg.appendChild(el("text", { x: cx, y: cy - 2, "text-anchor": "middle", fill: "var(--fg)", "font-size": 14, "font-weight": 700, "font-family": "var(--font-mono)" }, formatVal(total)));
   svg.appendChild(el("text", { x: cx, y: cy + 15, "text-anchor": "middle", fill: "var(--fg-muted)", "font-size": 12 }, centerLabel));
   donutHost.appendChild(svg);
 }
@@ -397,9 +418,9 @@ export function renderMemoryGraph(container, graph, { onSelectPage, onFilterWiki
   const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, width: "100%", height, role: "img", "aria-label": "ai-memory knowledge graph" });
 
   // Column headers
-  svg.appendChild(el("text", { x: colX.project, y: 15, "text-anchor": "middle", fill: "var(--fg-subtle)", "font-size": 12, "font-weight": 600 }, `PROJECTS (${projects.length})`));
-  svg.appendChild(el("text", { x: colX.page, y: 15, "text-anchor": "middle", fill: "var(--fg-subtle)", "font-size": 12, "font-weight": 600 }, `WIKI PAGES (${pages.length})`));
-  svg.appendChild(el("text", { x: colX.tag, y: 15, "text-anchor": "middle", fill: "var(--fg-subtle)", "font-size": 12, "font-weight": 600 }, `TAGS & ENTITIES (${tags.length})`));
+  svg.appendChild(el("text", { x: colX.project, y: 15, "text-anchor": "middle", fill: "var(--fg-subtle)", "font-size": 12.5, "font-weight": 600 }, `PROJECTS (${projects.length})`));
+  svg.appendChild(el("text", { x: colX.page, y: 15, "text-anchor": "middle", fill: "var(--fg-subtle)", "font-size": 12.5, "font-weight": 600 }, `WIKI PAGES (${pages.length})`));
+  svg.appendChild(el("text", { x: colX.tag, y: 15, "text-anchor": "middle", fill: "var(--fg-subtle)", "font-size": 12.5, "font-weight": 600 }, `TAGS & ENTITIES (${tags.length})`));
 
   const edgeEls = [];
   for (const e of finalEdges) {
@@ -442,7 +463,7 @@ export function renderMemoryGraph(container, graph, { onSelectPage, onFilterWiki
     const maxChars = n.type === "project" ? 14 : n.type === "tag" ? 16 : 30;
     const shortLbl = n.label.length > maxChars ? n.label.slice(0, maxChars - 1) + "…" : n.label;
     g.appendChild(
-      el("text", { x: labelX, y: info.y + 4, "text-anchor": anchor, fill: "var(--fg)", "font-size": 12, "font-family": n.type === "tag" ? "var(--font-mono)" : "var(--font-sans)" }, shortLbl)
+      el("text", { x: labelX, y: info.y + 4, "text-anchor": anchor, fill: "var(--fg)", "font-size": 13, "font-family": n.type === "tag" ? "var(--font-mono)" : "var(--font-sans)" }, shortLbl)
     );
 
     g.addEventListener("pointerenter", (ev) => {
