@@ -245,10 +245,10 @@
               <div class="panel-head">
                 <div>
                   <div class="title-with-info">
-                    <h2 data-i18n="cost_ts_title">Estimated Spend Over Time</h2>
-                    <button type="button" class="info-btn" data-info="chart_spend_time" aria-label="About estimated spend over time" aria-expanded="false">i</button>
+                    <h2 data-i18n="cost_ts_title">Daily Spot Projection</h2>
+                    <button type="button" class="info-btn" data-info="chart_spend_time" aria-label="About daily spot projection" aria-expanded="false">i</button>
                   </div>
-                  <p class="panel-sub" data-i18n="cost_ts_sub">Daily cost in selected currency split by Uncached Input, Cache Read, and Output. Click a day to cross-filter.</p>
+                  <p class="panel-sub" data-i18n="cost_ts_sub">Simulation using public pay-per-token "spot" list prices (value benchmark, not an extra charge on subscriptions). Click a day to cross-filter.</p>
                 </div>
                 <div class="legend-inline" id="spend-timeseries-legend"></div>
               </div>
@@ -259,10 +259,10 @@
               <div class="panel-head">
                 <div>
                   <div class="title-with-info">
-                    <h2 data-i18n="cost_models_title">Spend by Model</h2>
-                    <button type="button" class="info-btn" data-info="chart_spend_models" aria-label="About spend by model" aria-expanded="false">i</button>
+                    <h2 data-i18n="cost_models_title">Simulated Value by Model</h2>
+                    <button type="button" class="info-btn" data-info="chart_spend_models" aria-label="About simulated value by model" aria-expanded="false">i</button>
                   </div>
-                  <p class="panel-sub" data-i18n="cost_models_sub">Click any model slice or row to cross-filter spend, tokens, and sessions.</p>
+                  <p class="panel-sub" data-i18n="cost_models_sub">Click any model slice or row to cross-filter simulated value, tokens, and sessions.</p>
                 </div>
               </div>
               <div class="donut-layout">
@@ -277,10 +277,10 @@
               <div class="panel-head">
                 <div>
                   <div class="title-with-info">
-                    <h2 data-i18n="cost_projects_title">Spend by Project</h2>
-                    <button type="button" class="info-btn" data-info="chart_spend_projects" aria-label="About spend by project" aria-expanded="false">i</button>
+                    <h2 data-i18n="cost_projects_title">Simulated Value by Project</h2>
+                    <button type="button" class="info-btn" data-info="chart_spend_projects" aria-label="About simulated value by project" aria-expanded="false">i</button>
                   </div>
-                  <p class="panel-sub" data-i18n="cost_projects_sub">Click a project bar to inspect its exact API-equivalent spend.</p>
+                  <p class="panel-sub" data-i18n="cost_projects_sub">Click a project bar to isolate its projected spot-price value.</p>
                 </div>
               </div>
               <div class="chart-host" id="chart-spend-projects"></div>
@@ -293,7 +293,7 @@
                     <h2 data-i18n="cost_savings_title">AI_Use_Enhancer Optimization Savings</h2>
                     <button type="button" class="info-btn" data-info="chart_savings_breakdown" aria-label="About optimization savings breakdown" aria-expanded="false">i</button>
                   </div>
-                  <p class="panel-sub" data-i18n="cost_savings_sub">Measurable tokens and API cost avoided by caching, fast-tier routing, zero-token slash skills, and noise filtering.</p>
+                  <p class="panel-sub" data-i18n="cost_savings_sub">Measurable tokens and spot-price value avoided by caching, fast-tier routing, zero-token slash skills, and noise filtering.</p>
                 </div>
               </div>
               <div class="chart-host" id="chart-savings-breakdown"></div>
@@ -304,10 +304,10 @@
             <div class="panel-head">
               <div>
                 <div class="title-with-info">
-                  <h2 data-i18n="cost_table_title">Daily Model Pricing &amp; FX Rate</h2>
-                  <button type="button" class="info-btn" data-info="table_pricing" aria-label="About daily model pricing table" aria-expanded="false">i</button>
+                  <h2 data-i18n="cost_table_title">Daily Spot Pricing &amp; FX Rate</h2>
+                  <button type="button" class="info-btn" data-info="table_pricing" aria-label="About daily spot pricing table" aria-expanded="false">i</button>
                 </div>
-                <p class="panel-sub" data-i18n="cost_table_sub">Live daily rates (USD per 1M tokens) + USD→BRL exchange rate. Edit any field to simulate custom pricing.</p>
+                <p class="panel-sub" data-i18n="cost_table_sub">Public pay-per-token spot list prices (USD per 1M tokens) + daily FX used for simulation. Edit any field to test custom pricing.</p>
               </div>
               <span class="meta-line" id="pricing-source-meta">-</span>
             </div>
@@ -320,7 +320,7 @@
                     <th scope="col" class="num" data-i18n="th_rate_in">Uncached In / 1M ($)</th>
                     <th scope="col" class="num" data-i18n="th_rate_cache">Cache Read / 1M ($)</th>
                     <th scope="col" class="num" data-i18n="th_rate_out">Output / 1M ($)</th>
-                    <th scope="col" class="num" data-i18n="th_rate_spend">Filtered Spend</th>
+                    <th scope="col" class="num" data-i18n="th_rate_spend">Simulated Value</th>
                   </tr>
                 </thead>
                 <tbody id="pricing-tbody"></tbody>
