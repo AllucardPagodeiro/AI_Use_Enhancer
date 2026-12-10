@@ -28,7 +28,7 @@ node hub/server.mjs --demo           # Safe synthetic preview
 node hub/server.mjs --json-snapshot  # Emit JSON snapshot to stdout and exit
 ```
 
-Deep links are supported via `#overview`, `#costs`, `#memory`, `#environment`, and `#disk` (or `?view=costs&lang=pt`).
+Deep links are supported via `#overview`, `#costs`, `#memory`, `#environment`, `#disk`, and `#glossary` (or `?view=glossary&lang=pt`).
 
 ## What You Can Inspect
 
@@ -37,6 +37,7 @@ Deep links are supported via `#overview`, `#costs`, `#memory`, `#environment`, a
 3. **`ai-memory` Studio (`#memory`)** — Live server status (`ai-memory status --json`), interactive **Knowledge Graph** (`Projects ↔ Wiki Pages ↔ Tags & Entities`), **Ingestion & Indexing Pipeline** funnel, SQLite storage/spool/runtime telemetry, searchable **Wiki Explorer** with native `<dialog>` Markdown reader, and non-destructive `Compact SQLite` behind explicit confirmation.
 4. **Environment & Stack (`#environment`)** — 17-tool CLI toolchain versions, installed plugins breakdown (total vs. `0`-fixed-token slash-only skills), global rule budgets, and active deterministic hooks.
 5. **Disk & Retention (`#disk`)** — Brain session Distill-Before-Delete status and on-demand **Read-Only Disk Inventory** (`ai-clean-all.ps1 -Json` on Windows).
+6. **Technical Glossary & Concept Map (`#glossary`)** — Interactive 4-pillar SVG concept map and searchable bilingual (**EN / PT-BR**) glossary connecting all 25 technical terms across the Hub with plain-language explanations, everyday analogies, clickable cross-references, and direct deep-links from every `(i)` tooltip.
 
 ## Privacy & Security Model
 

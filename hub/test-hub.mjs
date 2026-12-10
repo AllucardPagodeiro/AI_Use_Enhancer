@@ -158,7 +158,20 @@ try {
     const i18nRes = await req(port, "/i18n.js");
     assert.equal(i18nRes.status, 200);
     assert.ok(i18nRes.body.includes("term_cache_read"));
-    console.log("[PASS] 7/7 Daily pricing engine, model-rate mapping, /api/pricing & EN/PT-BR i18n");
+    const glossRes = await req(port, "/glossary-data.js");
+    assert.equal(glossRes.status, 200);
+    const { GLOSSARY_TERMS, INFO_TO_GLOSSARY } = await import("./public/glossary-data.js");
+    const termIds = new Set(GLOSSARY_TERMS.map((tm) => tm.id));
+    assert.ok(termIds.size >= 20, "Glossary should cover core technical terms");
+    for (const tm of GLOSSARY_TERMS) {
+      for (const rel of tm.related || []) {
+        assert.ok(termIds.has(rel), `Broken glossary related link: ${tm.id} -> ${rel}`);
+      }
+    }
+    for (const [tipKey, gid] of Object.entries(INFO_TO_GLOSSARY)) {
+      assert.ok(termIds.has(gid), `Broken INFO_TO_GLOSSARY link: ${tipKey} -> ${gid}`);
+    }
+    console.log("[PASS] 7/7 Daily pricing engine, model-rate mapping, /api/pricing, i18n & glossary graph integrity");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

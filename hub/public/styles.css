@@ -597,6 +597,151 @@ h2 {
   font-family: var(--font-mono);
 }
 
+.info-popover-link {
+  margin-block-start: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Interconnected Glossary Grid (flat hairline layout, zero nested cards) */
+.cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cat-pills button {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 0.82rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.cat-pills button:hover {
+  color: var(--fg);
+  border-color: var(--border-strong);
+}
+
+.cat-pills button[aria-pressed="true"] {
+  background: var(--primary-tint);
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: var(--primary);
+  font-weight: 650;
+}
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  column-gap: 24px;
+  row-gap: 4px;
+}
+
+.glossary-item {
+  border-top: 1px solid var(--border);
+  padding: 14px 4px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  scroll-margin-top: 84px;
+  transition: background-color 220ms ease;
+}
+
+.glossary-item.highlighted {
+  background: var(--primary-tint);
+  padding-inline: 12px;
+  border-radius: var(--radius-sm);
+  border-top-color: var(--primary);
+}
+
+.glossary-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.glossary-term {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.glossary-aka {
+  font-size: 0.78rem;
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+}
+
+.glossary-plain {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--fg);
+  line-height: 1.52;
+  text-wrap: pretty;
+}
+
+.glossary-analogy {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--fg-muted);
+  font-style: italic;
+  text-wrap: pretty;
+}
+
+.glossary-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 2px;
+}
+
+.glossary-links-lbl {
+  font-size: 0.78rem;
+  color: var(--fg-subtle);
+  font-weight: 550;
+}
+
+.term-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.term-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.term-chip.view-chip {
+  border-style: dashed;
+  color: var(--primary);
+}
+
 /* Costs Toolbar & Inline Pricing Inputs */
 .costs-toolbar {
   display: flex;

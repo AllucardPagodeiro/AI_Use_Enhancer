@@ -515,3 +515,152 @@ export function renderMemoryGraph(container, graph, { onSelectPage, onFilterWiki
 
   container.appendChild(svg);
 }
+
+// 6. Interactive Glossary Concept Map (4-pillar layered SVG linking all Hub terms)
+export function renderGlossaryMap(container, terms, categories, { lang, selectedId, onSelectTerm, tooltip }) {
+  container.innerHTML = "";
+  const cols = categories.filter((c) => c.id !== "all");
+  const byCat = new Map(cols.map((c) => [c.id, terms.filter((tm) => tm.cat === c.id)]));
+  const maxRows = Math.max(4, ...[...byCat.values()].map((a) => a.length));
+  const width = 980;
+  const height = Math.max(330, maxRows * 40 + 52);
+  const colPositions = [118, 365, 622, 862];
+
+  const pos = new Map();
+  cols.forEach((cat, ci) => {
+    const arr = byCat.get(cat.id) || [];
+    const step = (height - 52) / Math.max(1, arr.length);
+    arr.forEach((tm, ri) => {
+      pos.set(tm.id, { x: colPositions[ci], y: 34 + step * (ri + 0.5), term: tm, color: cat.color });
+    });
+  });
+
+  // Deduplicated undirected edges between related terms
+  const edges = [];
+  const seenEdge = new Set();
+  const adj = new Map();
+  for (const tm of terms) {
+    for (const relId of tm.related || []) {
+      if (!pos.has(relId)) continue;
+      const key = tm.id < relId ? `${tm.id}|${relId}` : `${relId}|${tm.id}`;
+      if (seenEdge.has(key)) continue;
+      seenEdge.add(key);
+      edges.push({ a: tm.id, b: relId });
+      if (!adj.has(tm.id)) adj.set(tm.id, new Set());
+      if (!adj.has(relId)) adj.set(relId, new Set());
+      adj.get(tm.id).add(relId);
+      adj.get(relId).add(tm.id);
+    }
+  }
+
+  const svg = el("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    width: "100%",
+    height,
+    role: "img",
+    "aria-label": lang === "pt" ? "Mapa de conceitos conectados do Hub" : "Connected Hub concept map",
+  });
+
+  // Pillar column headers
+  cols.forEach((cat, ci) => {
+    svg.appendChild(
+      el(
+        "text",
+        { x: colPositions[ci], y: 18, "text-anchor": "middle", fill: cat.color, "font-size": 12.5, "font-weight": 700 },
+        (lang === "pt" ? cat.pt : cat.en).toUpperCase()
+      )
+    );
+  });
+
+  // Connection curves
+  const edgeEls = [];
+  for (const e of edges) {
+    const pa = pos.get(e.a);
+    const pb = pos.get(e.b);
+    const sameCol = Math.abs(pa.x - pb.x) < 5;
+    const d = sameCol
+      ? `M ${pa.x} ${pa.y} Q ${pa.x + 42} ${(pa.y + pb.y) / 2}, ${pb.x} ${pb.y}`
+      : `M ${pa.x} ${pa.y} C ${(pa.x + pb.x) / 2} ${pa.y}, ${(pa.x + pb.x) / 2} ${pb.y}, ${pb.x} ${pb.y}`;
+    const pEl = el("path", { d, fill: "none", stroke: "var(--border-strong)", "stroke-width": 1.2, opacity: "0.52" });
+    pEl.dataset.a = e.a;
+    pEl.dataset.b = e.b;
+    svg.appendChild(pEl);
+    edgeEls.push(pEl);
+  }
+
+  const nodeEls = [];
+  const applyHighlight = (focusId) => {
+    if (!focusId) {
+      for (const ne of nodeEls) ne.setAttribute("opacity", "1");
+      for (const ee of edgeEls) {
+        ee.setAttribute("opacity", "0.52");
+        ee.setAttribute("stroke", "var(--border-strong)");
+        ee.setAttribute("stroke-width", "1.2");
+      }
+      return;
+    }
+    const nbrs = adj.get(focusId) || new Set();
+    for (const ne of nodeEls) {
+      const nid = ne.dataset.id;
+      ne.setAttribute("opacity", nid === focusId || nbrs.has(nid) ? "1" : "0.22");
+    }
+    for (const ee of edgeEls) {
+      const linked = ee.dataset.a === focusId || ee.dataset.b === focusId;
+      ee.setAttribute("opacity", linked ? "0.95" : "0.08");
+      ee.setAttribute("stroke", linked ? "var(--primary)" : "var(--border-strong)");
+      ee.setAttribute("stroke-width", linked ? "2" : "1.15");
+    }
+  };
+
+  for (const [id, info] of pos.entries()) {
+    const copy = info.term[lang] || info.term.en;
+    const isSel = selectedId === id;
+    const shortName = copy.term.replace(/\s*\([^)]*\)/g, "");
+    const label = shortName.length > 26 ? shortName.slice(0, 25) + "…" : shortName;
+    const pillW = Math.min(212, Math.max(96, label.length * 7.5 + 24));
+    const pillH = 26;
+
+    const g = el("g", { cursor: "pointer" });
+    g.dataset.id = id;
+    g.appendChild(
+      el("rect", {
+        x: info.x - pillW / 2,
+        y: info.y - pillH / 2,
+        width: pillW,
+        height: pillH,
+        rx: 6,
+        fill: isSel ? "var(--primary-tint)" : "var(--surface)",
+        stroke: isSel ? "var(--primary)" : info.color,
+        "stroke-width": isSel ? 2 : 1.25,
+      })
+    );
+    g.appendChild(
+      el(
+        "text",
+        { x: info.x, y: info.y + 4.5, "text-anchor": "middle", fill: "var(--fg)", "font-size": 12.5, "font-weight": isSel ? 700 : 550 },
+        label
+      )
+    );
+
+    g.addEventListener("pointerenter", (ev) => {
+      applyHighlight(id);
+      const relCount = (adj.get(id) || new Set()).size;
+      tooltip.show(ev, copy.term, [
+        [lang === "pt" ? "Resumo" : "Summary", copy.aka],
+        [lang === "pt" ? "Conexões" : "Connected terms", String(relCount)],
+        [lang === "pt" ? "Ação" : "Action", lang === "pt" ? "Clique para ler abaixo" : "Click to jump below"],
+      ]);
+    });
+    g.addEventListener("pointermove", (ev) => tooltip.move(ev));
+    g.addEventListener("pointerleave", () => {
+      applyHighlight(selectedId || null);
+      tooltip.hide();
+    });
+    g.addEventListener("click", () => onSelectTerm(id));
+    svg.appendChild(g);
+    nodeEls.push(g);
+  }
+
+  if (selectedId) applyHighlight(selectedId);
+  container.appendChild(svg);
+}

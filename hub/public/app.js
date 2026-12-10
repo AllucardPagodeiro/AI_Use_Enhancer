@@ -5,11 +5,13 @@ import {
   fmtBytes,
   fmtNum,
   renderDonutChart,
+  renderGlossaryMap,
   renderHorizontalBars,
   renderMemoryFunnel,
   renderMemoryGraph,
   renderTimeSeriesChart,
 } from "./charts.js";
+import { GLOSSARY_CATEGORIES, GLOSSARY_TERMS, INFO_TO_GLOSSARY } from "./glossary-data.js";
 import { getTip, t } from "./i18n.js";
 
 const STORAGE_LANG = "ai-hub-lang";
@@ -38,6 +40,9 @@ const state = {
   sessionSearch: "",
   wikiTier: "all",
   wikiSearch: "",
+  glossaryCat: "all",
+  glossarySearch: "",
+  highlightedTerm: null,
   overrides: { usdToBrl: null, models: {} },
 };
 
@@ -49,6 +54,7 @@ const VIEW_TITLE_KEYS = {
   memory: "view_memory",
   environment: "view_environment",
   disk: "view_disk",
+  glossary: "view_glossary",
 };
 
 function loadOverrides() {
@@ -237,11 +243,20 @@ function initInfoToggletips() {
       activeTrigger.setAttribute("aria-expanded", "false");
     }
     activeTrigger = trigger;
+    const glossId = INFO_TO_GLOSSARY[trigger.dataset.info];
     pop.innerHTML = `
       <div class="info-popover-title">${escapeHtml(tip.title)}</div>
       <p class="info-popover-body">${escapeHtml(tip.body)}</p>
       ${tip.note ? `<p class="info-popover-note">${escapeHtml(tip.note)}</p>` : ""}
+      ${glossId ? `<button type="button" class="info-popover-link" data-jump-term="${escapeHtml(glossId)}">${escapeHtml(t(state.lang, "gloss_open_link"))}</button>` : ""}
     `;
+    const jumpBtn = pop.querySelector("[data-jump-term]");
+    if (jumpBtn) {
+      jumpBtn.addEventListener("click", () => {
+        hideNow();
+        jumpToGlossaryTerm(jumpBtn.dataset.jumpTerm);
+      });
+    }
     if (hasPopover) {
       try { if (!pop.matches(":popover-open")) pop.showPopover(); } catch { /* ignore */ }
     } else {
@@ -1219,6 +1234,110 @@ function renderDisk() {
   ].join("");
 }
 
+// --- VIEW 6: INTERCONNECTED TECHNICAL GLOSSARY ---
+const TERM_BY_ID = new Map(GLOSSARY_TERMS.map((tm) => [tm.id, tm]));
+const CAT_BY_ID = new Map(GLOSSARY_CATEGORIES.map((c) => [c.id, c]));
+
+function jumpToGlossaryTerm(termId) {
+  if (!TERM_BY_ID.has(termId)) return;
+  state.glossaryCat = "all";
+  state.glossarySearch = "";
+  const searchEl = document.getElementById("glossary-search");
+  if (searchEl) searchEl.value = "";
+  state.highlightedTerm = termId;
+  setView("glossary", true);
+  renderGlossary();
+  const card = document.getElementById(`gloss-${termId}`);
+  if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function renderGlossary() {
+  const isPt = state.lang === "pt";
+  const badge = document.getElementById("nav-glossary-badge");
+  if (badge) badge.textContent = String(GLOSSARY_TERMS.length);
+
+  renderGlossaryMap(document.getElementById("chart-glossary-map"), GLOSSARY_TERMS, GLOSSARY_CATEGORIES, {
+    lang: state.lang,
+    selectedId: state.highlightedTerm,
+    onSelectTerm: (id) => {
+      state.highlightedTerm = state.highlightedTerm === id ? null : id;
+      state.glossaryCat = "all";
+      state.glossarySearch = "";
+      document.getElementById("glossary-search").value = "";
+      renderGlossary();
+      if (state.highlightedTerm) {
+        const el = document.getElementById(`gloss-${id}`);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    },
+    tooltip,
+  });
+
+  // Category filter segmented pills
+  const catHost = document.getElementById("glossary-cat-group");
+  catHost.innerHTML = GLOSSARY_CATEGORIES.map(
+    (c) => `<button type="button" data-gcat="${escapeHtml(c.id)}" aria-pressed="${String(state.glossaryCat === c.id)}">${escapeHtml(isPt ? c.pt : c.en)}</button>`
+  ).join("");
+
+  const q = state.glossarySearch.trim().toLowerCase();
+  const filtered = GLOSSARY_TERMS.filter((tm) => {
+    if (state.glossaryCat !== "all" && tm.cat !== state.glossaryCat) return false;
+    if (q) {
+      const en = tm.en;
+      const pt = tm.pt;
+      const hay = `${en.term} ${en.aka} ${en.plain} ${en.analogy} ${pt.term} ${pt.aka} ${pt.plain} ${pt.analogy} ${tm.id}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const grid = document.getElementById("glossary-grid");
+  if (!filtered.length) {
+    grid.innerHTML = `<p class="empty-hint">${isPt ? "Nenhum termo encontrado para esta busca." : "No glossary terms match your search."}</p>`;
+    return;
+  }
+
+  grid.innerHTML = filtered
+    .map((tm) => {
+      const copy = tm[state.lang] || tm.en;
+      const cat = CAT_BY_ID.get(tm.cat);
+      const isHi = state.highlightedTerm === tm.id;
+      const viewTitle = t(state.lang, `nav_${tm.view}`);
+      const relChips = (tm.related || [])
+        .map((rid) => {
+          const rTerm = TERM_BY_ID.get(rid);
+          if (!rTerm) return "";
+          const rName = (rTerm[state.lang] || rTerm.en).term.replace(/\s*\([^)]*\)/g, "");
+          return `<button type="button" class="term-chip" data-term-jump="${escapeHtml(rid)}">${escapeHtml(rName)}</button>`;
+        })
+        .join("");
+      return `
+        <article class="glossary-item${isHi ? " highlighted" : ""}" id="gloss-${escapeHtml(tm.id)}">
+          <div class="glossary-item-head">
+            <h3 class="glossary-term">${escapeHtml(copy.term)}</h3>
+            <span class="pill" style="border-color:${cat?.color || "var(--border)"};color:${cat?.color || "var(--fg-muted)"}">${escapeHtml(isPt ? cat?.pt : cat?.en)}</span>
+          </div>
+          <span class="glossary-aka">${escapeHtml(copy.aka)}</span>
+          <p class="glossary-plain">${escapeHtml(copy.plain)}</p>
+          <p class="glossary-analogy">${escapeHtml(copy.analogy)}</p>
+          <div class="glossary-links">
+            <span class="glossary-links-lbl">${escapeHtml(t(state.lang, "gloss_related"))}</span>
+            ${relChips}
+            <button type="button" class="term-chip view-chip" data-view-jump="${escapeHtml(tm.view)}">${escapeHtml(t(state.lang, "gloss_where"))} ${escapeHtml(viewTitle)} →</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  grid.querySelectorAll("[data-term-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => jumpToGlossaryTerm(btn.dataset.termJump));
+  });
+  grid.querySelectorAll("[data-view-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => setView(btn.dataset.viewJump, true));
+  });
+}
+
 // --- Master Render ---
 function renderSidebarMeta() {
   const snap = state.snapshot;
@@ -1242,6 +1361,7 @@ function renderAll() {
   renderMemory();
   renderEnvironment();
   renderDisk();
+  renderGlossary();
 }
 
 async function loadSnapshot(force = false) {
@@ -1405,6 +1525,18 @@ function bindControls() {
     state.wikiTier = b.dataset.tier;
     e.currentTarget.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     renderWikiTable();
+  });
+
+  // Glossary filters
+  document.getElementById("glossary-cat-group").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-gcat]");
+    if (!b) return;
+    state.glossaryCat = b.dataset.gcat;
+    renderGlossary();
+  });
+  document.getElementById("glossary-search").addEventListener("input", (e) => {
+    state.glossarySearch = e.target.value;
+    renderGlossary();
   });
 
   // Safe Compact SQLite dialog
