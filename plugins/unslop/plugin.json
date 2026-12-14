@@ -1,0 +1,17 @@
+{
+  "name": "unslop",
+  "displayName": "Unslop",
+  "description": "Turns vibecoded, AI-looking UI into a designed interface with its own character via a 9-pass redline design review (CC-BY-4.0 by Damir Sokolovsky / @heydamir).",
+  "version": "1.0.0",
+  "author": {
+    "name": "Damir Sokolovsky (@heydamir)",
+    "url": "https://github.com/heydamir"
+  },
+  "homepage": "https://github.com/heydamir/unslop",
+  "repository": "https://github.com/heydamir/unslop",
+  "suggestedPrompts": [
+    "/unslop this dashboard",
+    "/unslop the landing page hero",
+    "/unslop this UI and list all AI slop tells first"
+  ]
+}

@@ -48,42 +48,40 @@ Ask the user at most **4 short questions** (use a multiple-choice UI tool if ava
 
 Only install the components the user approved in Phase 1.
 
-### A. Claude Code & Claude Cowork (`~/.claude/`)
+### Fast Path (Recommended): Deterministic 1-Command Replicator (`0` AI Tokens)
 
-1. **Global Rules (`~/.claude/CLAUDE.md`):**
-   - If `~/.claude/CLAUDE.md` does not exist, copy `rules/CLAUDE.md` (adapted to the user's preferred language and stack).
-   - If it already exists, back it up and merge the missing sections (`Pre-Flight Triage`, `Model Routing: Opus/Sonnet vs Haiku`, `3-Attempt Breaker`, `Fresh-Evidence Gate`) cleanly without deleting the user's personal preferences.
-2. **Deterministic Hooks (`~/.claude/settings.json`):**
-   - Copy `plugins/ai-jail-guard/scripts/guard.mjs` and `plugins/auto-pilot/scripts/autopilot.mjs` to a stable local folder (e.g., `~/.claude/hooks/ai-use-enhancer/`).
-   - Back up `~/.claude/settings.json` and merge the hook entries from `plugins/ai-jail-guard/hooks.claude.json` and `plugins/auto-pilot/hooks.claude.json`, replacing `<REPO_OR_INSTALL_DIR>` with the user's actual absolute path.
-   - Verify Node.js (`node -v`, v18+ required) is on `PATH`.
-3. **Skills & Project Templates:**
-   - Copy the portable slash-only skills (`skills/{advisor,cli-for-agents,correct,disk-cleanup,verify-this}/SKILL.md`, all **0 fixed tokens/turn**) into `~/.claude/skills/` if desired.
-   - Show the user how to copy `templates/project-harness/` (which includes `AGENTS.md`, `CLAUDE.md`, `docs/FEATURE_MAP.md`, and `verify-edit.mjs`!) into any new project folder.
-   - Optional repo audit: run `npx -y agent-compatibility@latest` (from `cursor/plugins`) on any active project to check agent readiness.
-4. **Optional Cowork Note:** For non-technical Claude Cowork sessions (documents, spreadsheets, research, everyday automation), emphasize **Pre-Flight Triage** (clarifying questions before doing bulk work), **`/compact`** on long chats, and **`ai-jail-guard`** protecting personal files outside the chosen working folder.
+All **10 permissively licensed plugins (57+ skills)** — `ai-jail-guard`, `auto-pilot`, `ponytail`, `modern-web-guidance-plugin`, `impeccable`, `hallmark`, `unslop`, `mattpocock-skills`, `github-cli`, and `maintainer-ops` (16 zero-fixed-token slash skills) — are bundled directly inside `plugins/`. After getting user approval in Phase 1, preview and apply with `scripts/sync-env.mjs`:
 
-### B. Google Antigravity (`~/.gemini/config/`)
+```bash
+# 1. Preview exactly what will be installed (read-only)
+node scripts/sync-env.mjs --dry-run
 
-1. **Global Rule:**
-   - Copy `rules/AGENTS.md` to `~/.gemini/config/rules/skill-orchestration.md` (keeping YAML frontmatter `---\ntrigger: always_on\n---`, required for Antigravity to load it automatically).
-   - Merge carefully if the user already has a rule file there.
-2. **Plugins (`ai-jail-guard` & `auto-pilot`):**
-   - Copy `plugins/ai-jail-guard/` and `plugins/auto-pilot/` into `~/.gemini/config/plugins/`.
-   - Rename/configure `hooks.antigravity.json` -> `hooks.json` inside each plugin, updating the absolute path to `guard.mjs` / `autopilot.mjs` for the user's machine.
-   - Do **not** hand-edit `~/.gemini/config/config.json`; guide the user to enable/verify plugins in the Antigravity UI if needed.
-3. **Zero-Fixed-Token Slash Skills:**
-   - Copy `skills/{advisor,cli-for-agents,correct,disk-cleanup,verify-this}/SKILL.md` into `~/.gemini/config/skills/` (or a plugin) and point `disk-cleanup` script paths to where the user cloned `AI_Use_Enhancer`. All 5 set `disable-model-invocation: true` (**0 fixed tokens/turn**).
+# 2. Apply cleanly (creates timestamped .bak backups, preserves existing hooks & CLAUDE.md notes)
+node scripts/sync-env.mjs --apply
+# Optional flags: --target antigravity|claude|both  --allow-write-root ~/Dev  --skip hallmark
 
-### C. Cursor / Codex / Gemini CLI
+# 3. Verify all plugins, skills, rules, and hooks are active
+node scripts/sync-env.mjs --verify
+```
 
-- Copy `rules/universal-orchestration.md` into the harness's global/project rules location (`.cursor/rules/`, `~/.codex/AGENTS.md`, or `~/.gemini/GEMINI.md`).
-- Copy `templates/project-harness/` into active repositories.
-- Use `scripts/extract-session-digest.mjs` and `scripts/ai-clean-all.ps1` (Windows) as standalone CLI tools.
+On Windows you can also run `.\setup` (or `.\setup --dry-run` / `.\setup --verify`); on macOS/Linux run `./setup.sh`.
+Do **not** hand-edit `~/.gemini/config/config.json` — Antigravity automatically discovers plugins installed in `~/.gemini/config/plugins/`.
 
-### D. Optional External Ecosystems (`skills/CATALOG.md`)
+### Manual / Custom Notes by Harness
 
-Never copy-paste third-party source code from memory. For any external ecosystem the user opts into (e.g., `ai-memory`, `ponytail`, `mattpocock-skills`, `modern-web-guidance`, `hallmark`, `impeccable`, `unslop`, `gh`), follow the official upstream installation instructions linked in `skills/CATALOG.md`.
+#### A. Claude Code & Claude Cowork (`~/.claude/`)
+- `sync-env.mjs --apply --target claude` flattens all 57+ bundled skills into `~/.claude/skills/`, copies `guard.mjs` / `autopilot.mjs` / `impeccable-ui-hook.mjs` into `~/.claude/hooks/ai-use-enhancer/`, merges hook entries idempotently into `~/.claude/settings.json`, and inserts a managed `AI_USE_ENHANCER` block into `~/.claude/CLAUDE.md` without overwriting user notes.
+- For non-technical Claude Cowork sessions, emphasize **Pre-Flight Triage**, **`/compact`**, and **`ai-jail-guard`**.
+
+#### B. Google Antigravity (`~/.gemini/config/`)
+- `sync-env.mjs --apply --target antigravity` installs all 10 plugins into `~/.gemini/config/plugins/` with resolved absolute paths in `ai-jail-guard/hooks.json` and `auto-pilot/hooks.json`, copies `rules/AGENTS.md` to `~/.gemini/config/rules/skill-orchestration.md`, and merges the fast UI-only `impeccable` hook into `~/.gemini/config/hooks.json` (preserving `ai-memory` hooks).
+
+#### C. Cursor / Codex / Gemini CLI
+- Copy `rules/universal-orchestration.md` into `.cursor/rules/`, `~/.codex/AGENTS.md`, or `~/.gemini/GEMINI.md`, and copy `templates/project-harness/` into active repositories.
+
+#### D. Optional Native Binary (`ai-memory`) & CLI Toolchain
+- If the user wants persistent local memory (`ai-memory`), install the signed release binary from [`akitaonrails/ai-memory`](https://github.com/akitaonrails/ai-memory/releases/latest) and run `ai-memory install-self-routing` (or re-run `node scripts/sync-env.mjs --apply`, which runs it automatically once `ai-memory` is on `PATH`).
+- On Windows, offer `scripts/bootstrap-windows.ps1` to install the fast local CLI toolchain (`rg`, `fd`, `jq`, `gh`, `uv`, `ruff`, `biome`, `pnpm`, `fnm`, `delta`, `fzf`).
 
 ---
 
@@ -96,6 +94,8 @@ node plugins/ai-jail-guard/scripts/test-guard.mjs
 node plugins/auto-pilot/scripts/test-autopilot.mjs
 node scripts/test-cleanup-pipeline.mjs
 node hub/test-hub.mjs
+node scripts/test-sync-env.mjs
+node scripts/sync-env.mjs --verify
 ```
 
 Also verify any installed hooks execute cleanly with a quick synthetic stdin check (`echo '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"README.md"}}' | node <path-to-guard.mjs>`).

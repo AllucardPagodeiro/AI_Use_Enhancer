@@ -1,26 +1,26 @@
 ---
 name: ai-jail
-description: Inspect or adjust ai-jail-guard safety rules (blocked secret paths, allowed write roots, and temporary status).
+description: Reference for the portable ai-jail-guard PreToolUse hook and upstream akitaonrails/ai-jail OS sandbox installation.
 disable-model-invocation: true
 ---
 
-# `/ai-jail` — Safety Guardrail Status & Tuning
+# AI-Jail & Accident Guard
 
-`ai-jail-guard` runs deterministically on every `PreToolUse` event (0 AI tokens, ~40 ms) across **Claude Code** and **Google Antigravity**.
+## What Is Active (`ai-jail-guard`)
 
-## What It Enforces
+This plugin runs a deterministic local `PreToolUse` hook (`scripts/guard.mjs`, 0 AI tokens) across **Antigravity** and **Claude Code**:
 
-- **Hard Deny (`deny`):** private SSH keys (`~/.ssh/id_*`), AWS credentials (`~/.aws/credentials`), `~/.kube/config`, `~/.gnupg`, `ai-memory/auth-tokens`, `github-recovery-codes.txt`, raw disk wipes (`diskpart`, `mkfs`, `dd of=/dev/...`), and recursive deletions targeting drive roots, `~`, `$HOME`, or OS folders.
-- **Explicit Confirmation (`ask` / `force_ask`):** writes outside the active project workspace, edits to `.git/hooks`, `.git/config`, `.gitmodules`, destructive Git commands (`push --force`, `reset --hard`, `clean -f`, `branch -D`), and remote pipe-to-shell (`curl ... | sh`, `irm ... | iex`).
+- **Hard `deny`:** reading/writing secret files (`~/.ssh/id_*`, `~/.aws/credentials`, `~/.kube/config`, `~/.gnupg`, `github-recovery-codes.txt`, `ai-memory/auth-tokens`) and catastrophic recursive deletes targeting system roots.
+- **Confirmation required (`ask`):** writing outside active workspace roots, modifying `.git/hooks` or `.git/config`, destructive Git commands (`push --force`, `reset --hard`, `clean -f`, `branch -D`), and piping remote URLs into shells (`curl ... | sh`, `irm ... | iex`).
 
-## Optional User Configuration
+### Optional Allowlist (`ai-jail-guard.json`)
 
-Create `~/.config/ai-jail-guard.json` (or `~/.claude/ai-jail-guard.json` / `~/.gemini/config/ai-jail-guard.json`):
+Place `ai-jail-guard.json` in `~/.gemini/config/` (Antigravity) or `~/.claude/` (Claude Code):
 
 ```json
 {
-  "extraBlockedPaths": ["~/Documents/PrivateVault"],
-  "extraAllowedWriteRoots": ["~/Dev/SharedNotes"],
-  "disabled": false
+  "disabled": false,
+  "extraAllowedWriteRoots": ["~/Dev"],
+  "extraBlockedPaths": []
 }
 ```

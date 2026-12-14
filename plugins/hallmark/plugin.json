@@ -1,0 +1,17 @@
+{
+  "name": "hallmark",
+  "displayName": "Hallmark",
+  "description": "Design skill with 50 themes, real-browser sloplint checks, and anti-AI-slop craft gates for websites, landing pages, redesigns, and audits.",
+  "version": "2.0.0",
+  "author": {
+    "name": "Nutlope (Together AI)",
+    "url": "https://github.com/Nutlope"
+  },
+  "homepage": "https://www.usehallmark.com",
+  "repository": "https://github.com/Nutlope/hallmark",
+  "suggestedPrompts": [
+    "Use hallmark to build a landing page for a neighborhood specialty coffee roaster",
+    "/hallmark redesign ./src/app",
+    "/hallmark audit ./index.html"
+  ]
+}

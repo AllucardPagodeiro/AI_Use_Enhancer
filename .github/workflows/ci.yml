@@ -21,6 +21,8 @@ jobs:
         run: node scripts/test-cleanup-pipeline.mjs
       - name: Run Central Control Hub tests
         run: node hub/test-hub.mjs
+      - name: Run environment replicator (sync-env) tests
+        run: node scripts/test-sync-env.mjs
 
   test-windows:
     runs-on: windows-latest
@@ -29,10 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run full Windows test suite (including PowerShell ai-clean-all.ps1 & Control Hub)
+      - name: Run full Windows test suite (including PowerShell ai-clean-all.ps1, Control Hub & sync-env)
         shell: pwsh
         run: |
           node plugins/ai-jail-guard/scripts/test-guard.mjs
           node plugins/auto-pilot/scripts/test-autopilot.mjs
           node scripts/test-cleanup-pipeline.mjs
           node hub/test-hub.mjs
+          node scripts/test-sync-env.mjs
