@@ -509,4 +509,11 @@ export const INFO_TO_GLOSSARY = {
   disk_distilled: "distill-gate",
   disk_pending: "distill-gate",
   disk_inventory: "tier-ab",
+  kpi_perf_score: "fast-offload",
+  kpi_perf_winner: "cache-read",
+  kpi_perf_gap: "fast-offload",
+  kpi_perf_intensity: "compact",
+  perf_trend: "compact",
+  perf_ranking: "api-pricing",
+  perf_opps: "fast-offload",
 };

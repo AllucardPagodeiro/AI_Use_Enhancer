@@ -28,12 +28,13 @@ node hub/server.mjs --demo           # Safe synthetic preview
 node hub/server.mjs --json-snapshot  # Emit JSON snapshot to stdout and exit
 ```
 
-Deep links are supported via `#overview`, `#costs`, `#memory`, `#environment`, `#disk`, and `#glossary` (or `?view=glossary&lang=pt`).
+Deep links are supported via `#overview`, `#costs`, `#performance`, `#memory`, `#environment`, `#disk`, and `#glossary` (or `?view=performance&lang=pt`).
 
 ## What You Can Inspect
 
 1. **Tokens & Overview (`#overview`)** — Cross-filterable KPIs (including **Tokens Saved by Optimization**), daily stacked Token Consumption chart (Cache Read / Uncached Input / Output), Model Distribution donut + legend, Usage by Project, Cache Efficiency & Tier Offload, and searchable Sessions table. Every metric, legend term, and chart carries a didactic **`(i)` hover/click explainer** in both **EN** and **PT-BR**.
 2. **Costs & Savings (`#costs`)** — Simulates the market value of your token consumption in **USD & BRL** using daily public pay-per-token **API list prices** (fetched anonymously once per 24h from **OpenRouter** `/api/v1/models`) paired with daily **`USD → BRL`** exchange rates (**Frankfurter / ECB**, with offline fallback). On flat subscriptions or quota plans, this acts as a value benchmark — not an extra API bill. Visualizes daily API projection, value by model, value by project, **AI_Use_Enhancer Optimization Savings** breakdown, and an inline editable pricing table.
+3. **Performance & Impact (`#performance`)** — Live performance assessment ranking all 8 active optimization technologies/measures (Prompt Cache, Fast/Balanced Offload, Slash-Only Skills, Lean Global Rules, CLI-First + 0-tok Hooks, `/compact` Intensity, `Ponytail` Output Conciseness, `ai-memory` Noise Filter), paired with a day-by-day **Historical Optimization Performance** trend chart against target benchmarks and dynamically generated prioritized improvement actions.
 3. **`ai-memory` Studio (`#memory`)** — Live server status (`ai-memory status --json`), interactive **Knowledge Graph** (`Projects ↔ Wiki Pages ↔ Tags & Entities`), **Ingestion & Indexing Pipeline** funnel, SQLite storage/spool/runtime telemetry, searchable **Wiki Explorer** with native `<dialog>` Markdown reader, and non-destructive `Compact SQLite` behind explicit confirmation.
 4. **Environment & Stack (`#environment`)** — 17-tool CLI toolchain versions, installed plugins breakdown (total vs. `0`-fixed-token slash-only skills), global rule budgets, and active deterministic hooks.
 5. **Disk & Retention (`#disk`)** — Brain session Distill-Before-Delete status and on-demand **Read-Only Disk Inventory** (`ai-clean-all.ps1 -Json` on Windows).

@@ -664,3 +664,133 @@ export function renderGlossaryMap(container, terms, categories, { lang, selected
   if (selectedId) applyHighlight(selectedId);
   container.appendChild(svg);
 }
+
+// 7. Interactive Historical Performance Trend Line/Area Chart (with Target Benchmark Line)
+export function renderTrendChart(
+  container,
+  points,
+  {
+    valueKey,
+    secondaryKey = null,
+    color = "var(--primary)",
+    secondaryColor = "var(--s-amber)",
+    targetVal = null,
+    targetLabel = "",
+    yMaxFixed = null,
+    formatVal = fmtNum,
+    selectedDay = null,
+    onSelectDay = () => {},
+    tooltip,
+    tooltipBuilder,
+  }
+) {
+  container.innerHTML = "";
+  if (!points.length) {
+    container.innerHTML = `<p class="empty-hint">No historical data matches the current filters.</p>`;
+    return;
+  }
+
+  const width = Math.max(620, points.length * 56 + 100);
+  const height = 248;
+  const pad = { top: 18, right: 24, bottom: 34, left: 62 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  const vals = points.map((p) => Number(p[valueKey]) || 0);
+  const secVals = secondaryKey ? points.map((p) => Number(p[secondaryKey]) || 0) : [];
+  const rawMax = Math.max(1, ...vals, ...secVals, targetVal ?? 0);
+  const yMax = yMaxFixed ?? rawMax * 1.12;
+
+  const xOf = (idx) => (points.length === 1 ? pad.left + plotW / 2 : pad.left + (idx / (points.length - 1)) * plotW);
+  const yOf = (v) => pad.top + plotH * (1 - Math.max(0, Math.min(1, v / yMax)));
+
+  const svg = el("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    width: "100%",
+    height,
+    role: "img",
+    "aria-label": "Historical optimization trend chart",
+  });
+
+  // Gridlines + Y ticks
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    const y = pad.top + plotH * (1 - frac);
+    svg.appendChild(
+      el("line", { x1: pad.left, x2: width - pad.right, y1: y, y2: y, stroke: "var(--border)", "stroke-dasharray": i === 0 ? "" : "3 3" })
+    );
+    svg.appendChild(
+      el("text", { x: pad.left - 8, y: y + 4, "text-anchor": "end", fill: "var(--fg-subtle)", "font-size": 12, "font-family": "var(--font-mono)" }, formatVal(yMax * frac))
+    );
+  }
+
+  // Target benchmark line
+  if (targetVal !== null && targetVal <= yMax) {
+    const ty = yOf(targetVal);
+    svg.appendChild(
+      el("line", { x1: pad.left, x2: width - pad.right, y1: ty, y2: ty, stroke: "var(--ok)", "stroke-width": 1.35, "stroke-dasharray": "6 4", opacity: "0.85" })
+    );
+    if (targetLabel) {
+      svg.appendChild(
+        el("text", { x: width - pad.right - 4, y: ty - 6, "text-anchor": "end", fill: "var(--ok)", "font-size": 12, "font-weight": 600, "font-family": "var(--font-mono)" }, targetLabel)
+      );
+    }
+  }
+
+  // Area fill under primary line
+  if (points.length >= 2) {
+    const linePts = points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(Number(p[valueKey]) || 0).toFixed(1)}`);
+    const areaD = `M ${xOf(0).toFixed(1)},${(pad.top + plotH).toFixed(1)} L ${linePts.join(" L ")} L ${xOf(points.length - 1).toFixed(1)},${(pad.top + plotH).toFixed(1)} Z`;
+    svg.appendChild(el("path", { d: areaD, fill: color, opacity: "0.12" }));
+    svg.appendChild(el("polyline", { points: linePts.join(" "), fill: "none", stroke: color, "stroke-width": 2.25, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+    if (secondaryKey) {
+      const secPts = points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(Number(p[secondaryKey]) || 0).toFixed(1)}`);
+      svg.appendChild(el("polyline", { points: secPts.join(" "), fill: "none", stroke: secondaryColor, "stroke-width": 1.85, "stroke-dasharray": "4 3", "stroke-linejoin": "round" }));
+    }
+  }
+
+  // Interactive points & vertical hover hit zones
+  const slotW = points.length > 1 ? plotW / (points.length - 1) : plotW;
+  const labelStep = Math.max(1, Math.ceil(points.length / 10));
+
+  points.forEach((p, idx) => {
+    const cx = xOf(idx);
+    const cy = yOf(Number(p[valueKey]) || 0);
+    const isSel = selectedDay === p.day;
+
+    const g = el("g", { cursor: "pointer" });
+    g.appendChild(
+      el("rect", {
+        x: Math.max(pad.left, cx - slotW / 2),
+        y: pad.top,
+        width: Math.min(slotW, width - pad.right - Math.max(pad.left, cx - slotW / 2)),
+        height: plotH,
+        fill: isSel ? "var(--primary-tint)" : "transparent",
+      })
+    );
+
+    if (secondaryKey) {
+      const sy = yOf(Number(p[secondaryKey]) || 0);
+      g.appendChild(el("circle", { cx, cy: sy, r: isSel ? 5 : 3.5, fill: secondaryColor, stroke: "var(--surface)", "stroke-width": 1.5 }));
+    }
+    g.appendChild(el("circle", { cx, cy, r: isSel ? 6 : 4.25, fill: color, stroke: "var(--surface)", "stroke-width": 1.75 }));
+
+    if (idx % labelStep === 0 || idx === points.length - 1 || isSel) {
+      svg.appendChild(
+        el("text", { x: cx, y: height - 10, "text-anchor": "middle", fill: isSel ? "var(--primary)" : "var(--fg-muted)", "font-size": 12, "font-family": "var(--font-mono)" }, p.day.slice(5))
+      );
+    }
+
+    g.addEventListener("pointerenter", (ev) => {
+      const [title, rows] = tooltipBuilder(p);
+      tooltip.show(ev, title, rows);
+    });
+    g.addEventListener("pointermove", (ev) => tooltip.move(ev));
+    g.addEventListener("pointerleave", () => tooltip.hide());
+    g.addEventListener("click", () => onSelectDay(p.day));
+    svg.appendChild(g);
+  });
+
+  container.appendChild(svg);
+}

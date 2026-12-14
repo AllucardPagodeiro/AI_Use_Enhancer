@@ -83,7 +83,7 @@ node hub/server.mjs --demo
 
 ![AI_Use_Enhancer Control Hub — ai-memory Studio](docs/assets/hub-ai-memory.png)
 
-> See [hub/README.md](hub/README.md) for CLI flags (`--port`, `--demo`, `--json-snapshot`), deep links (`#overview`, `#costs`, `#memory`, `#environment`, `#disk`, `#glossary`), and the loopback-only security model.
+> See [hub/README.md](hub/README.md) for CLI flags (`--port`, `--demo`, `--json-snapshot`), deep links (`#overview`, `#costs`, `#performance`, `#memory`, `#environment`, `#disk`, `#glossary`), and the loopback-only security model.
 
 ---
 

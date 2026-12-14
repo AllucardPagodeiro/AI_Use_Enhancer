@@ -10,6 +10,7 @@ import {
   renderMemoryFunnel,
   renderMemoryGraph,
   renderTimeSeriesChart,
+  renderTrendChart,
 } from "./charts.js";
 import { GLOSSARY_CATEGORIES, GLOSSARY_TERMS, INFO_TO_GLOSSARY } from "./glossary-data.js";
 import { getTip, t } from "./i18n.js";
@@ -43,6 +44,7 @@ const state = {
   glossaryCat: "all",
   glossarySearch: "",
   highlightedTerm: null,
+  perfTrend: "score", // "score" | "cache" | "offload" | "intensity"
   overrides: { usdToBrl: null, models: {} },
 };
 
@@ -51,6 +53,7 @@ const tooltip = createTooltipController(document.getElementById("tooltip"));
 const VIEW_TITLE_KEYS = {
   overview: "view_overview",
   costs: "view_costs",
+  performance: "view_performance",
   memory: "view_memory",
   environment: "view_environment",
   disk: "view_disk",
@@ -1016,11 +1019,448 @@ function renderCosts() {
       saveOverrides();
       renderOverview();
       renderCosts();
+      renderPerformance();
     });
   });
 }
 
-// --- VIEW 3: AI-MEMORY STUDIO ---
+// --- VIEW 3: PERFORMANCE ASSESSMENT & IMPACT RANKING ---
+function clamp(v, lo = 0, hi = 100) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function renderPerformance() {
+  const isPt = state.lang === "pt";
+  const recs = filterRecords();
+  const sessions = filterSessions();
+  const fin = computeCostsAndSavings(recs);
+  const env = state.snapshot.environment;
+  const mem = state.snapshot.aiMemory;
+  const disk = env.disk;
+
+  let sumIn = 0, sumCache = 0, sumOut = 0, sumSteps = 0, fastSteps = 0, balSteps = 0;
+  for (const r of recs) {
+    sumIn += r.inputTokens;
+    sumCache += r.cacheReadTokens;
+    sumOut += r.outputTokens;
+    sumSteps += r.steps;
+    if (r.tier === "Fast") fastSteps += r.steps;
+    else if (r.tier === "Balanced") balSteps += r.steps;
+  }
+
+  const nonFrontierSteps = fastSteps + balSteps;
+  const cacheHitPct = sumIn + sumCache > 0 ? (sumCache / (sumIn + sumCache)) * 100 : 0;
+  const fastPct = sumSteps > 0 ? (fastSteps / sumSteps) * 100 : 0;
+  const nonFrontierPct = sumSteps > 0 ? (nonFrontierSteps / sumSteps) * 100 : 0;
+  const avgActivePerCall = sumSteps > 0 ? (sumIn + sumOut) / sumSteps : 0;
+  const avgOutPerCall = sumSteps > 0 ? sumOut / sumSteps : 0;
+  const outSharePct = fin.totalUsd > 0 ? (fin.outUsd / fin.totalUsd) * 100 : 0;
+  const heavySessions = sessions.filter((s) => s.steps >= 40 || (s.steps > 0 && (s.inputTokens + s.outputTokens) / s.steps > 35000));
+
+  const totalSkills = env.plugins.reduce((s, p) => s + p.skills, 0);
+  const slashSkills = env.plugins.reduce((s, p) => s + p.slashOnly, 0);
+  const slashPct = totalSkills > 0 ? (slashSkills / totalSkills) * 100 : 0;
+  const autoSkills = Math.max(0, totalSkills - slashSkills);
+  const ruleTokens = env.rules.reduce((s, r) => s + r.estTokens, 0);
+  const toolsOk = env.toolchain.filter((x) => x.status === "ok").length;
+  const toolsPct = env.toolchain.length > 0 ? (toolsOk / env.toolchain.length) * 100 : 0;
+  const hasGh = env.toolchain.some((x) => x.name === "gh" && x.status === "ok");
+
+  const ingTotal = (mem.ingest.accepted || 0) + (mem.ingest.droppedByPolicy || 0);
+  const noiseDropPct = ingTotal > 0 ? (mem.ingest.droppedByPolicy / ingTotal) * 100 : 0;
+
+  // Transparent benchmark savings for structural measures (vs unoptimized baselines)
+  const avgInRate = sumSteps > 0 ? Math.max(1.5, fin.inUsd / Math.max(0.001, sumIn / 1e6)) : 3.0;
+  const leanRulesSavedTok = Math.max(0, 6000 - ruleTokens) * sumSteps;
+  const leanRulesSavedUsd = (leanRulesSavedTok / 1e6) * avgInRate * 0.2; // cache-adjusted
+  const cliVsMcpSavedTok = (hasGh ? 4200 : 0) * sumSteps;
+  const cliVsMcpSavedUsd = (cliVsMcpSavedTok / 1e6) * avgInRate * 0.2;
+
+  // Component scores (0-100)
+  const sCache = Math.round(clamp((cacheHitPct / 90) * 100));
+  const sOffload = Math.round(clamp((nonFrontierPct / 35) * 100));
+  const sCompact = sumSteps === 0 ? 100 : Math.round(avgActivePerCall <= 20000 ? 100 : clamp(100 - (avgActivePerCall - 20000) / 300));
+  const sSlash = Math.round(clamp((slashPct / 55) * 100));
+  const sRules = Math.round(ruleTokens <= 2000 ? 100 : clamp(100 - (ruleTokens - 2000) / 50));
+  const sOut = sumSteps === 0 ? 100 : Math.round(avgOutPerCall <= 1800 ? 100 : clamp(100 - (avgOutPerCall - 1800) / 25));
+  const sCli = Math.round(clamp(toolsPct * 0.7 + Math.min(30, env.hooks.length * 10)));
+  const sMem = mem.online
+    ? Math.round(clamp((noiseDropPct / 40) * 55 + (mem.derived.missingEmbeddings === 0 ? 25 : 5) + (mem.derived.llmStatus === "disabled" ? 20 : 10)))
+    : 20;
+
+  const overallScore = Math.round(sCache * 0.25 + sOffload * 0.25 + sCompact * 0.15 + sSlash * 0.15 + sRules * 0.1 + ((sCli + sMem) / 2) * 0.1);
+  const badge = document.getElementById("nav-perf-badge");
+  if (badge) badge.textContent = `${overallScore}/100`;
+
+  // Estimate extra savings if non-Frontier offload rises from current % to 35%
+  const targetOffloadGap = Math.max(0, 0.35 - nonFrontierPct / 100);
+  const extraOffloadUsd = fin.totalUsd * targetOffloadGap * 0.55;
+
+  const levers = [
+    {
+      id: "cache",
+      name: isPt ? "Prompt Cache & Estabilidade de Contexto" : "Prompt Caching & Context Stability",
+      sub: isPt ? "Reuso de memória rápida no provedor (90–95% mais barato)" : "Warm provider prompt cache reuse (90–95% cheaper)",
+      live: `${cacheHitPct.toFixed(1)}% hit`,
+      target: "≥ 85%",
+      impactUsd: fin.cacheSavedUsd,
+      impactText: `${fmtMoney(fin.cacheSavedUsd)} · ${fmtNum(fin.cacheSavedTok)} tok`,
+      score: sCache,
+      view: "costs",
+    },
+    {
+      id: "offload",
+      name: isPt ? "Offload de Subagentes & Modelos (Fast / Balanced)" : "Subagent & Model Offload (Fast / Balanced)",
+      sub: isPt ? "Rotear buscas e mecânica para Hydrogen/Flash/Haiku" : "Route exploration & boilerplate to Hydrogen/Flash/Haiku",
+      live: `${nonFrontierPct.toFixed(1)}% (${fastPct.toFixed(1)}% Fast)`,
+      target: "≥ 35%",
+      impactUsd: fin.tierSavedUsd,
+      impactText: `${fmtMoney(fin.tierSavedUsd)} · ${fmtNum(nonFrontierSteps)} ${isPt ? "chamadas" : "calls"}`,
+      score: sOffload,
+      view: "overview",
+    },
+    {
+      id: "slash",
+      name: isPt ? "Skills Só-Barra (0 Tokens Fixos)" : "Zero-Token Slash-Only Skills",
+      sub: "disable-model-invocation: true",
+      live: `${slashSkills}/${totalSkills} (${slashPct.toFixed(0)}%)`,
+      target: "≥ 55%",
+      impactUsd: fin.slashSavedUsd,
+      impactText: `${fmtMoney(fin.slashSavedUsd)} · ${fmtNum(fin.slashSavedTok)} tok`,
+      score: sSlash,
+      view: "environment",
+    },
+    {
+      id: "rules",
+      name: isPt ? "Regras Globais Enxutas (AGENTS.md / CLAUDE.md)" : "Lean Global Rules (AGENTS.md / CLAUDE.md)",
+      sub: isPt ? "Orçamento fixo vs. regra monolítica (6K tok)" : "Fixed turn budget vs. bloated 6K-tok rules",
+      live: `~${fmtNum(ruleTokens)} tok/turn`,
+      target: "≤ 2.0K",
+      impactUsd: leanRulesSavedUsd,
+      impactText: `~${fmtNum(leanRulesSavedTok)} tok (${isPt ? "est." : "est."})`,
+      score: sRules,
+      view: "environment",
+    },
+    {
+      id: "cli",
+      name: isPt ? "CLI-First (gh, rg, fd, ruff, biome) + Hooks 0-tok" : "CLI-First Toolchain + Deterministic Hooks (0 tok)",
+      sub: isPt ? `${toolsOk}/${env.toolchain.length} CLIs + ${env.hooks.length} hooks (sem GitHub MCP)` : `${toolsOk}/${env.toolchain.length} CLIs + ${env.hooks.length} hooks (0 heavy MCP)`,
+      live: `${toolsOk}/${env.toolchain.length} · ${env.hooks.length} hooks`,
+      target: "100%",
+      impactUsd: cliVsMcpSavedUsd,
+      impactText: hasGh ? `~${fmtNum(cliVsMcpSavedTok)} tok vs MCP` : (isPt ? "Instalar gh CLI" : "Install gh CLI"),
+      score: sCli,
+      view: "environment",
+    },
+    {
+      id: "compact",
+      name: isPt ? "Compactação de Contexto (/compact + auto-pilot)" : "Context Compaction (/compact + auto-pilot)",
+      sub: isPt ? `${heavySessions.length} sessão(ões) pesada(s) detectada(s)` : `${heavySessions.length} heavy session(s) detected`,
+      live: `${fmtNum(avgActivePerCall)} / call`,
+      target: "≤ 20K",
+      impactUsd: Math.max(0, fin.inUsd * 0.2),
+      impactText: isPt ? `Entrada nova: ${fmtMoney(fin.inUsd)}` : `Uncached in: ${fmtMoney(fin.inUsd)}`,
+      score: sCompact,
+      view: "overview",
+    },
+    {
+      id: "ponytail",
+      name: isPt ? "Concisão de Output (Modo Ponytail)" : "Output Conciseness (Ponytail Mode)",
+      sub: isPt ? `Saída representa ${outSharePct.toFixed(0)}% do valor simulado (5× Input)` : `Output is ${outSharePct.toFixed(0)}% of simulated value (5× Input)`,
+      live: `${fmtNum(avgOutPerCall)} out/call`,
+      target: "≤ 1.8K",
+      impactUsd: fin.outUsd * 0.15,
+      impactText: isPt ? `Saída: ${fmtMoney(fin.outUsd)}` : `Output: ${fmtMoney(fin.outUsd)}`,
+      score: sOut,
+      view: "costs",
+    },
+    {
+      id: "memory",
+      name: isPt ? "ai-memory Local + Filtro de Ruído na Ingestão" : "ai-memory Local + Ingest Noise Policy",
+      sub: isPt ? `CPU 384d (llm: ${mem.derived.llmStatus}) · ${mem.derived.missingEmbeddings} pend.` : `CPU 384d (llm: ${mem.derived.llmStatus}) · ${mem.derived.missingEmbeddings} missing`,
+      live: mem.online ? `${noiseDropPct.toFixed(1)}% ${isPt ? "filtrado" : "blocked"}` : "Offline",
+      target: "≥ 35%",
+      impactUsd: 0.01,
+      impactText: isPt ? `${mem.ingest.droppedByPolicy} eventos descartados · 0 tok LLM` : `${mem.ingest.droppedByPolicy} events dropped · 0 LLM tok`,
+      score: sMem,
+      view: "memory",
+    },
+  ].sort((a, b) => b.impactUsd - a.impactUsd);
+
+  const winner = levers[0];
+  const biggestGap = [...levers].sort((a, b) => a.score - b.score)[0];
+
+  // Top 4 KPIs
+  document.getElementById("perf-kpis").innerHTML = [
+    kpiTile(
+      "kpi_perf_score",
+      `${overallScore}<span style="font-size:0.95rem;color:var(--fg-muted);font-weight:500"> / 100</span>`,
+      overallScore >= 80
+        ? (isPt ? "Ambiente altamente otimizado" : "Highly optimized setup")
+        : overallScore >= 60
+          ? (isPt ? "Bom — ganhos claros em aberto abaixo" : "Good — clear upside available below")
+          : (isPt ? "Grande potencial de economia imediata" : "High immediate optimization upside"),
+      "kpi_perf_score",
+      overallScore >= 80 ? "ok" : "warn"
+    ),
+    kpiTile(
+      "kpi_perf_winner",
+      escapeHtml(winner.name.split(" (")[0].split(" &")[0]),
+      `${winner.live} · ${winner.impactText}`,
+      "kpi_perf_winner",
+      "ok"
+    ),
+    kpiTile(
+      "kpi_perf_gap",
+      escapeHtml(biggestGap.name.split(" (")[0].split(" &")[0]),
+      `${biggestGap.live} (meta ${biggestGap.target}) · score ${biggestGap.score}/100`,
+      "kpi_perf_gap",
+      biggestGap.score >= 80 ? "ok" : "warn"
+    ),
+    kpiTile(
+      "kpi_perf_intensity",
+      `${fmtNum(avgActivePerCall)} <span style="font-size:0.9rem;color:var(--fg-muted);font-weight:500">/ call</span>`,
+      isPt
+        ? `Output médio ${fmtNum(avgOutPerCall)} (${outSharePct.toFixed(0)}% do custo)`
+        : `Avg output ${fmtNum(avgOutPerCall)} (${outSharePct.toFixed(0)}% of cost)`,
+      "kpi_perf_intensity",
+      avgActivePerCall <= 20000 && avgOutPerCall <= 1800 ? "ok" : "warn"
+    ),
+  ].join("");
+
+  // Historical Day-by-Day Performance Points (ignoreDay so user sees full timeline)
+  const dayMap = new Map();
+  for (const r of filterRecords({ ignoreDay: true })) {
+    let d = dayMap.get(r.day);
+    if (!d) d = { day: r.day, inT: 0, caT: 0, outT: 0, steps: 0, nonFront: 0, fast: 0, usd: 0, cSav: 0, tSav: 0 };
+    const c = recordCost(r);
+    d.inT += r.inputTokens;
+    d.caT += r.cacheReadTokens;
+    d.outT += r.outputTokens;
+    d.steps += r.steps;
+    if (r.tier === "Fast") { d.fast += r.steps; d.nonFront += r.steps; }
+    else if (r.tier === "Balanced") d.nonFront += r.steps;
+    d.usd += c.totalUsd;
+    d.cSav += c.cacheSavedUsd;
+    d.tSav += c.tierSavedUsd;
+    dayMap.set(r.day, d);
+  }
+
+  const envBaseScore = sSlash * 0.15 + sRules * 0.1 + ((sCli + sMem) / 2) * 0.1;
+  const dailyPts = [...dayMap.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map((d) => {
+      const cHit = d.inT + d.caT > 0 ? (d.caT / (d.inT + d.caT)) * 100 : 0;
+      const off = d.steps > 0 ? (d.nonFront / d.steps) * 100 : 0;
+      const avgAct = d.steps > 0 ? (d.inT + d.outT) / d.steps : 0;
+      const avgOut = d.steps > 0 ? d.outT / d.steps : 0;
+      const dScore = Math.round(
+        clamp((cHit / 90) * 100) * 0.25 +
+        clamp((off / 35) * 100) * 0.25 +
+        (avgAct <= 20000 ? 100 : clamp(100 - (avgAct - 20000) / 300)) * 0.15 +
+        envBaseScore
+      );
+      return { day: d.day, score: dScore, cacheHit: cHit, offload: off, avgActive: avgAct, avgOut, steps: d.steps, cSav: d.cSav, tSav: d.tSav };
+    });
+
+  // Sync trend selector pills
+  document.querySelectorAll("#perf-trend-group button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.trend === state.perfTrend));
+  });
+
+  const trendCfg = {
+    score: {
+      valueKey: "score",
+      color: "var(--primary)",
+      targetVal: 80,
+      targetLabel: isPt ? "Meta 80" : "Target 80",
+      yMaxFixed: 100,
+      formatVal: (v) => `${Math.round(v)}`,
+    },
+    cache: {
+      valueKey: "cacheHit",
+      color: "var(--s-cobalt)",
+      targetVal: 85,
+      targetLabel: isPt ? "Meta 85%" : "Target 85%",
+      yMaxFixed: 100,
+      formatVal: (v) => `${v.toFixed(0)}%`,
+    },
+    offload: {
+      valueKey: "offload",
+      color: "var(--s-emerald)",
+      targetVal: 35,
+      targetLabel: isPt ? "Meta 35%" : "Target 35%",
+      yMaxFixed: 100,
+      formatVal: (v) => `${v.toFixed(0)}%`,
+    },
+    intensity: {
+      valueKey: "avgActive",
+      secondaryKey: "avgOut",
+      color: "var(--s-coral)",
+      secondaryColor: "var(--s-amber)",
+      targetVal: 20000,
+      targetLabel: isPt ? "Meta ≤ 20K" : "Target ≤ 20K",
+      yMaxFixed: null,
+      formatVal: (v) => fmtNum(v),
+    },
+  }[state.perfTrend];
+
+  renderTrendChart(document.getElementById("chart-perf-trend"), dailyPts, {
+    ...trendCfg,
+    selectedDay: state.selectedDay,
+    onSelectDay: (day) => {
+      state.selectedDay = state.selectedDay === day ? null : day;
+      renderAll();
+    },
+    tooltip,
+    tooltipBuilder: (p) => [
+      p.day,
+      [
+        [isPt ? "Score Eficiência" : "Efficiency Score", `${p.score} / 100`],
+        ["Cache Hit", `${p.cacheHit.toFixed(1)}%`],
+        ["Fast/Bal Offload", `${p.offload.toFixed(1)}%`],
+        [isPt ? "Ativos / chamada" : "Active / call", fmtNum(p.avgActive)],
+        [isPt ? "Output / chamada" : "Output / call", fmtNum(p.avgOut)],
+        [isPt ? "Economia Cache" : "Cache Saved", fmtMoney(p.cSav)],
+      ],
+    ],
+  });
+
+  // Live Ranked Table
+  const tbody = document.getElementById("perf-rank-tbody");
+  tbody.innerHTML = levers
+    .map((lv, idx) => {
+      const cls = lv.score >= 80 ? "ok" : lv.score >= 55 ? "warn" : "err";
+      const statusTxt =
+        lv.score >= 80
+          ? (isPt ? "Excelente" : "Strong")
+          : lv.score >= 55
+            ? (isPt ? "Atenção" : "Watch")
+            : (isPt ? "Melhorar" : "Opportunity");
+      const barColor = lv.score >= 80 ? "var(--ok)" : lv.score >= 55 ? "var(--warn)" : "var(--err)";
+      return `
+        <tr class="clickable" data-jump-view="${escapeHtml(lv.view)}">
+          <td data-label="#" class="mono"><strong>#${idx + 1}</strong></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_perf_tech"))}"><strong>${escapeHtml(lv.name)}</strong><div class="meta-line">${escapeHtml(lv.sub)}</div></td>
+          <td data-label="${escapeHtml(t(state.lang, "th_perf_live"))}" class="mono">${escapeHtml(lv.live)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_perf_target"))}" class="mono" style="white-space:nowrap">${escapeHtml(lv.target)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_perf_impact"))}" class="mono">${escapeHtml(lv.impactText)}</td>
+          <td data-label="${escapeHtml(t(state.lang, "th_perf_score"))}" class="num">
+            <span class="score-cell"><span class="mini-bar"><span class="mini-bar-fill" style="width:${lv.score}%;background:${barColor}"></span></span><span class="mono">${lv.score}</span></span>
+          </td>
+          <td data-label="${escapeHtml(t(state.lang, "th_perf_status"))}"><span class="pill ${cls}">${escapeHtml(statusTxt)}</span></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  tbody.querySelectorAll("tr.clickable").forEach((tr) => {
+    tr.addEventListener("click", () => setView(tr.dataset.jumpView, true));
+  });
+
+  // Dynamic Improvement Opportunities
+  const opps = [];
+  if (nonFrontierPct < 35 && sumSteps > 0) {
+    opps.push({
+      severity: "err",
+      badge: isPt ? `Potencial +${fmtMoney(extraOffloadUsd)}` : `Upside +${fmtMoney(extraOffloadUsd)}`,
+      title: isPt
+        ? `Aumentar Offload para Fast/Balanced (hoje ${nonFrontierPct.toFixed(1)}% vs. meta 35%)`
+        : `Increase Fast/Balanced Tier Offload (currently ${nonFrontierPct.toFixed(1)}% vs. 35% target)`,
+      body: isPt
+        ? `${fmtNum(sumSteps - nonFrontierSteps)} de ${fmtNum(sumSteps)} chamadas rodaram no modelo Frontier. Trocar o chat principal para Flash/Haiku em tarefas rotineiras e delegar buscas amplas para subagentes Flash reduz drasticamente o consumo de cota.`
+        : `${fmtNum(sumSteps - nonFrontierSteps)} of ${fmtNum(sumSteps)} calls ran on Frontier models. Switch the main chat to Flash/Haiku on mechanical tasks and delegate broad searches to Flash subagents.`,
+      action: isPt ? "Ação: usar Flash/Haiku em sessões mecânicas + invoke_subagent(Model='flash') ou /advisor" : "Action: use Flash/Haiku for routine chats + invoke_subagent(Model='flash') or /advisor",
+    });
+  }
+  if (avgActivePerCall > 20000 || heavySessions.length > 0) {
+    opps.push({
+      severity: "warn",
+      badge: isPt ? `${heavySessions.length} sessões pesadas` : `${heavySessions.length} heavy sessions`,
+      title: isPt
+        ? `Reduzir intensidade por chamada com /compact mais cedo (${fmtNum(avgActivePerCall)} vs. meta ≤ 20K)`
+        : `Lower active tokens/call with earlier /compact (${fmtNum(avgActivePerCall)} vs. ≤ 20K target)`,
+      body: isPt
+        ? `Sessões muito longas sem compactação geram picos de Entrada Nova (${fmtMoney(fin.inUsd)} no período). Compactar quando o auto-pilot avisar mantém o contexto afiado e mais barato.`
+        : `Long uncompacted sessions cause Uncached Input spikes (${fmtMoney(fin.inUsd)} in window). Running /compact when auto-pilot warns keeps prompts lean and accurate.`,
+      action: isPt ? "Ação: rodar /compact ao mudar de fase ou acima de ~25 turnos" : "Action: run /compact between task phases or past ~25 turns",
+    });
+  }
+  if (avgOutPerCall > 1800 && sumSteps > 0) {
+    opps.push({
+      severity: "warn",
+      badge: `${outSharePct.toFixed(0)}% ${isPt ? "do valor" : "of cost"}`,
+      title: isPt
+        ? `Conter volume médio de Output (${fmtNum(avgOutPerCall)} tok/chamada vs. meta ≤ 1.8K)`
+        : `Trim average Output volume (${fmtNum(avgOutPerCall)} tok/call vs. ≤ 1.8K target)`,
+      body: isPt
+        ? `Tokens de Saída custam ~5× mais caro que Entrada e já representam ${fmtMoney(fin.outUsd)} (${outSharePct.toFixed(0)}% do valor simulado). Pedir diffs enxutos (Ponytail) e evitar relatórios longos sem pedido economiza direto na parcela mais cara.`
+        : `Output tokens cost ~5× Input and represent ${fmtMoney(fin.outUsd)} (${outSharePct.toFixed(0)}% of simulated value). Prefer minimal diffs (Ponytail) and skip unsolicited prose.`,
+      action: isPt ? "Ação: manter Ponytail ativo e evitar gerar .md ou resumos longos sem necessidade" : "Action: keep Ponytail active and avoid unsolicited markdown or verbose summaries",
+    });
+  }
+  if (autoSkills > 18) {
+    opps.push({
+      severity: "warn",
+      badge: `${autoSkills} auto-loaded`,
+      title: isPt
+        ? `Avaliar conversão de skills pouco usadas para só-barra (${autoSkills} carregadas automaticamente)`
+        : `Review converting rarely used skills to slash-only (${autoSkills} auto-indexed)`,
+      body: isPt
+        ? `${slashSkills} de ${totalSkills} skills já custam 0 tokens fixos, mas ainda há ${autoSkills} skills indexadas em todo turno. Marcar fluxos eventuais com disable-model-invocation: true reduz ainda mais o custo fixo.`
+        : `${slashSkills} of ${totalSkills} skills already cost 0 fixed tokens, while ${autoSkills} stay auto-indexed every turn. Adding disable-model-invocation: true to occasional skills shrinks fixed prompt overhead.`,
+      action: isPt ? "Ação: inspecionar plugins em Ambiente & Stack (#environment)" : "Action: review plugin breakdown in Environment & Stack (#environment)",
+    });
+  }
+  if (disk.pendingUserDistill > 0 || disk.rawStubCount > 5) {
+    opps.push({
+      severity: "warn",
+      badge: isPt ? `${disk.pendingUserDistill} pendentes · ${disk.rawStubCount} stubs` : `${disk.pendingUserDistill} pending · ${disk.rawStubCount} stubs`,
+      title: isPt
+        ? `Destilar sessões antigas para o ai-memory (libera memória e espaço em disco)`
+        : `Distill older sessions into ai-memory (improves recall & unlocks safe cleanup)`,
+      body: isPt
+        ? `Existem ${disk.pendingUserDistill} sessão(ões) pendente(s) e ${disk.rawStubCount} raw stub(s). Destilar com subagente Flash converte MBs de log bruto em notas compactas pesquisáveis e libera a limpeza segura Tier B.`
+        : `${disk.pendingUserDistill} pending session(s) and ${disk.rawStubCount} raw stub(s) found. Distilling via a Flash subagent turns multi-MB logs into compact searchable notes and unlocks Tier B cleanup.`,
+      action: "node scripts/extract-session-digest.mjs --pending",
+    });
+  }
+  if (cacheHitPct < 85 && sumSteps > 0) {
+    opps.push({
+      severity: "err",
+      badge: `${cacheHitPct.toFixed(1)}% hit`,
+      title: isPt
+        ? `Elevar taxa de Prompt Cache (${cacheHitPct.toFixed(1)}% vs. meta ≥ 85%)`
+        : `Raise Prompt Cache Hit Rate (${cacheHitPct.toFixed(1)}% vs. ≥ 85% target)`,
+      body: isPt
+        ? `Prompt Cache é a alavanca #1 de economia (desconto de 90–95%). Evite editar regras globais ou trocar de ferramenta no meio de sessões ativas para não invalidar o prefixo em cache.`
+        : `Prompt Caching is the #1 savings lever (90–95% discount). Avoid editing global rules or switching harness configs mid-session to prevent cache prefix invalidation.`,
+      action: isPt ? "Ação: manter regras estáveis durante sessões longas" : "Action: keep global rules stable during active sessions",
+    });
+  }
+
+  const oppsHost = document.getElementById("perf-opps-host");
+  if (!opps.length) {
+    oppsHost.innerHTML = `<p class="empty-hint">${isPt ? "Todas as alavancas monitoradas estão dentro ou acima da meta neste período." : "All tracked optimization levers are at or above target for this period."}</p>`;
+  } else {
+    oppsHost.innerHTML = opps
+      .map(
+        (o) => `
+        <div class="opp-row">
+          <div class="opp-main">
+            <span class="opp-title">${escapeHtml(o.title)}</span>
+            <p class="opp-body">${escapeHtml(o.body)}</p>
+            <span class="opp-action">${escapeHtml(o.action)}</span>
+          </div>
+          <span class="pill ${o.severity}">${escapeHtml(o.badge)}</span>
+        </div>
+      `
+      )
+      .join("");
+  }
+}
+
+// --- VIEW 4: AI-MEMORY STUDIO ---
 function renderMemory() {
   const m = state.snapshot.aiMemory;
   const ing = m.ingest;
@@ -1358,6 +1798,7 @@ function renderAll() {
   renderFilterStrip();
   renderOverview();
   renderCosts();
+  renderPerformance();
   renderMemory();
   renderEnvironment();
   renderDisk();
@@ -1428,6 +1869,15 @@ function bindControls() {
     applyLanguage();
     renderOverview();
     renderCosts();
+    renderPerformance();
+  });
+
+  // Performance trend selector
+  document.getElementById("perf-trend-group").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-trend]");
+    if (!b) return;
+    state.perfTrend = b.dataset.trend;
+    renderPerformance();
   });
 
   // Editable FX rate
