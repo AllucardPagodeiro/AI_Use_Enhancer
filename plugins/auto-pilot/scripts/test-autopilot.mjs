@@ -85,11 +85,22 @@ try {
   });
   assert.ok(heavyNotice.injectSteps[0].systemMessage.metadata.user_markdown.includes("active tok/call"));
 
-  // 6. Fast-tier offload drift nudge after 10+ consecutive Frontier calls with 0 offload (silent when Flash/subagent used)
+  // 6. Selective offload drift nudge: silent on small cohesive low-context Frontier runs, fires on heavy-context loops
+  const smallCohesiveTranscript = path.join(tmp, "cohesive.jsonl");
+  const cohesiveId = `test-cohesive-${Date.now()}`;
+  const smallFrontierLines = Array.from({ length: 10 }, () =>
+    JSON.stringify({ model: "gemini-4-neon-xhigh", input_tokens: 5_000, output_tokens: 700 })
+  ).join("\n");
+  fs.writeFileSync(smallCohesiveTranscript, smallFrontierLines + "\n");
+  assert.deepEqual(
+    runHook({ hookEventName: "PreInvocation", conversationId: cohesiveId, initialNumSteps: 10, transcriptPath: smallCohesiveTranscript }),
+    {}
+  );
+
   const driftTranscript = path.join(tmp, "drift.jsonl");
   const driftId = `test-drift-${Date.now()}`;
   const frontierLines = Array.from({ length: 11 }, () =>
-    JSON.stringify({ model: "gemini-4-neon-xhigh", input_tokens: 6_000, output_tokens: 900 })
+    JSON.stringify({ model: "gemini-4-neon-xhigh", input_tokens: 18_500, output_tokens: 1_500 })
   ).join("\n");
   fs.writeFileSync(driftTranscript, frontierLines + "\n");
   const driftNotice = runHook({
@@ -98,7 +109,7 @@ try {
     initialNumSteps: 12,
     transcriptPath: driftTranscript,
   });
-  assert.ok(driftNotice.injectSteps[0].systemMessage.metadata.user_markdown.includes("Fast offload"));
+  assert.ok(driftNotice.injectSteps[0].systemMessage.metadata.user_markdown.includes("delegate selectively"));
   // Repeat call must stay silent (nudge once per session)
   assert.deepEqual(
     runHook({ hookEventName: "PreInvocation", conversationId: driftId, initialNumSteps: 13, transcriptPath: driftTranscript }),
@@ -225,11 +236,11 @@ try {
   assert.ok(comboOut.injectSteps[1].systemMessage.metadata.user_markdown.includes("/compact"));
 
   // Cleanup temp state files created by test IDs
-  for (const id of [ccId, agyId, heavyId, driftId, balId, agySkillId, ccSkillId, comboId]) {
+  for (const id of [ccId, agyId, heavyId, cohesiveId, driftId, balId, agySkillId, ccSkillId, comboId]) {
     fs.rmSync(path.join(os.tmpdir(), `ai-autopilot-${id}.json`), { force: true });
   }
 
-  console.log("ALL 14/14 AUTO-PILOT TESTS PASSED (Claude Code + Antigravity + JIT Skill Router).");
+  console.log("ALL 15/15 AUTO-PILOT TESTS PASSED (Claude Code + Antigravity + JIT Skill Router).");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

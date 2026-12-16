@@ -467,6 +467,78 @@ export const GLOSSARY_TERMS = [
       analogy: "Um interfone interno que só funciona dentro de casa, sem fio ligado para a rua.",
     },
   },
+  {
+    id: "selective-delegation",
+    cat: "opt",
+    view: "performance",
+    related: ["fast-offload", "local-worker", "thrift-leakage", "cache-read"],
+    en: {
+      term: "Selective Delegation (Anti-Committee)",
+      aka: "Delegate heavy loops, not tiny edits",
+      plain: "Chaining many subagents on cohesive work multiplies failure rates (0.9^10 ≈ 35%) and wastes latency. Keep <15-line edits, clean merges, architecture, and security audits on Frontier; delegate only self-contained iterative build/test loops (>15 lines / ≥3 cycles) or truly parallel read-only scans.",
+      analogy: "A senior surgeon does a 2-stitch closure directly, instead of calling a 5-person committee.",
+    },
+    pt: {
+      term: "Delegação Seletiva (Anti-Comitê)",
+      aka: "Delegar loops pesados, não edições minúsculas",
+      plain: "Encadear vários subagentes em trabalho linear multiplica falhas (0,9^10 ≈ 35%) e latência. Mantenha edições <15 linhas, merges limpos, arquitetura e auditoria de segurança no Frontier; delegue apenas loops iterativos de código/teste (>15 linhas / ≥3 ciclos) ou varreduras paralelas independentes.",
+      analogy: "Um cirurgião dá dois pontos na hora em vez de abrir uma reunião de comitê com cinco especialistas.",
+    },
+  },
+  {
+    id: "thrift-leakage",
+    cat: "opt",
+    view: "performance",
+    related: ["selective-delegation", "output", "fast-offload"],
+    en: {
+      term: "Thrift Leakage (No-Thrift-In-Audit)",
+      aka: "When saving tokens quietly hurts rigor",
+      plain: "A subtle LLM failure mode where instructions to 'save tokens' accidentally cause the model to skip edge-case tests or [SHOULD-FIX] polish during code review. Fix: separate execution economy from audit rigor — always audit thoroughly, then execute or delegate polish commits.",
+      analogy: "Cutting office paper waste is great; skipping the airplane pre-flight checklist to save ink is not.",
+    },
+    pt: {
+      term: "Vazamento de Economia (Thrift Leakage)",
+      aka: "Quando economizar tokens derruba o rigor da auditoria",
+      plain: "Falha sutil em que pedir para o LLM 'economizar tokens' vaza sem querer para a fase de revisão, fazendo-o pular testes de borda ou commits de polimento [SHOULD-FIX]. Correção: nunca economize na auditoria; audite com rigor total e delegue o polimento em vez de ignorá-lo.",
+      analogy: "Economizar folha na impressora é ótimo; pular itens do checklist do avião para gastar menos tinta é desastre.",
+    },
+  },
+  {
+    id: "wiki-vs-spec",
+    cat: "memory",
+    view: "memory",
+    related: ["ai-memory", "wiki-tiers", "compact"],
+    en: {
+      term: "Distilled Wiki vs. Spec-as-Source",
+      aka: "Reality captured from work vs. upfront prose",
+      plain: "Upfront Spec-Driven prose doesn't compile and rots on the very first hotfix. Instead, `ai-memory` captures real decisions, failures, and conventions directly from completed work into compact wiki pages, while runnable code and tests remain the single source of truth.",
+      analogy: "A live flight recorder updated by actual flights instead of a 40-page itinerary written before takeoff.",
+    },
+    pt: {
+      term: "Wiki Destilada vs. Spec-as-Source",
+      aka: "Realidade destilada do trabalho vs. prosa adiantada",
+      plain: "Especificações longas em prosa não compilam e ficam obsoletas no primeiro hotfix. O `ai-memory` inverte o jogo: código e testes são a fonte da verdade, e a wiki destila decisões, erros reais e convenções a partir do trabalho concluído.",
+      analogy: "Uma caixa-preta atualizada pelos voos reais em vez de um roteiro rígido de 40 páginas que caduca no primeiro desvio.",
+    },
+  },
+  {
+    id: "local-worker",
+    cat: "opt",
+    view: "environment",
+    related: ["selective-delegation", "slash-skill", "hooks", "cache-read"],
+    en: {
+      term: "Hybrid Local GPU Worker (/local-worker)",
+      aka: "Frontier planner + local 16–32 GB GPU executor",
+      plain: "Optional zero-fixed-token workflow for developers who already own a 16–32 GB GPU running a local OpenAI-compatible server (e.g., llama-server + Qwen4-35B-A3B). Uses a 1-second non-waking preflight fallback, zero-MCP worker isolation, GPU lockfile, secret scrubbing, ≤2.2 KB summary return, and Frontier `git show` audit.",
+      analogy: "An architect keeping the blueprint clean while an in-house workshop handles repetitive heavy fabrication.",
+    },
+    pt: {
+      term: "Worker Local em GPU (/local-worker)",
+      aka: "Orquestrador Frontier + executor local em GPU de 16–32 GB",
+      plain: "Fluxo opcional de 0 tokens fixos para quem já tem GPU local (16–32 GB) rodando servidor compatível com OpenAI (ex.: llama-server + Qwen4-35B-A3B). Usa preflight de 1s com fallback transparente, isolamento sem MCPs, lock de GPU, redação de segredos, resumo ≤2,2 KB e revisão obrigatória via `git show`.",
+      analogy: "Um arquiteto segurando a planta limpa enquanto a oficina da casa faz a fabricação pesada repetitiva.",
+    },
+  },
 ];
 
 // Maps each (i) tooltip key to its primary Glossary term ID so every popover can deep-link to the Glossary.

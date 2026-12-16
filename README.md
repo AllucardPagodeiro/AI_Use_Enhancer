@@ -93,14 +93,25 @@ Everything below ships right inside [`plugins/`](plugins/) with its original ope
 
 | Layer | Bundled Plugin | License | What It Enables Immediately |
 | :--- | :--- | :---: | :--- |
-| **Safety & Context** | [`ai-jail-guard`](plugins/ai-jail-guard/) + [`auto-pilot`](plugins/auto-pilot/) | MIT | Blocks secret reads (`~/.ssh`, `.env`, recovery codes), asks before out-of-workspace writes/destructive Git, and warns to run `/compact` at **0 AI tokens**. |
+| **Safety & Context** | [`ai-jail-guard`](plugins/ai-jail-guard/) + [`auto-pilot`](plugins/auto-pilot/) | MIT | Blocks secret reads (`~/.ssh`, `.env`, recovery codes), asks before out-of-workspace writes/destructive Git, routes matching slash-only skills on demand, and guards `/compact` & selective offload at **0 fixed AI tokens**. |
 | **Minimalism** | [`ponytail`](plugins/ponytail/) | MIT | Always-on lazy senior dev rule (`rules/AGENTS.md`) + 6 skills (`/ponytail-review`, `/ponytail-audit`, `/ponytail-debt`, `/ponytail-gain`). |
 | **Engineering Workflows** | [`mattpocock-skills`](plugins/mattpocock-skills/) | MIT | 27 structured workflows (`grilling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `domain-modeling`, `prototype`, `research`, `pr`, `wizard`, `writing-for-agents`). |
 | **Web Platform** | [`modern-web-guidance-plugin`](plugins/modern-web-guidance-plugin/) | Apache-2.0 | Up-to-date HTML/CSS/DOM best practices (`modern-web-guidance`) + Manifest V3 (`chrome-extensions`). |
 | **Visual Design (Layer 1)** | [`impeccable`](plugins/impeccable/) + [`hallmark`](plugins/hallmark/) + [`unslop`](plugins/unslop/) | Apache-2.0 / MIT / CC-BY-4.0 | Product UI + fast UI-only hook (`impeccable`), new marketing/landing pages (`hallmark`), and AI-slop rescue (`unslop`). Pick **one** per build. |
 | **GitHub CLI-First** | [`github-cli`](plugins/github-cli/) | MIT | `gh` CLI skill (`gh repo read-file`, `gh api --jq`, PRs, issues, worktrees) at ~120 fixed tokens instead of heavy GitHub MCPs. |
-| **Maintainer Slash Ops** | [`maintainer-ops`](plugins/maintainer-ops/) | MIT | **16 slash-only skills (`0` fixed tokens/turn):** `/security-audit`, `/pr-audit`, `/pr-post-audit`, `/iss-audit`, `/github-resolution`, `/release`, `/reflect`, `/humanizer`, `/clonedeps`, `/worktrees`, `/post-refactor`, `/disk-cleanup`, `/correct`, `/verify-this`, `/advisor`, `/cli-for-agents`. |
+| **Maintainer Slash Ops** | [`maintainer-ops`](plugins/maintainer-ops/) | MIT | **17 slash-only skills (`0` fixed tokens/turn):** `/security-audit`, `/pr-audit`, `/pr-post-audit`, `/iss-audit`, `/github-resolution`, `/release`, `/reflect`, `/humanizer`, `/clonedeps`, `/worktrees`, `/post-refactor`, `/disk-cleanup`, `/correct`, `/verify-this`, `/advisor`, `/cli-for-agents`, `/local-worker`. |
 | **Optional Native Binary** | **`ai-memory`** ([upstream releases](https://github.com/akitaonrails/ai-memory/releases/latest)) | MIT | Local Git wiki + SQLite FTS5 + 384d CPU embeddings. Not committed as a binary; `sync-env.mjs` auto-runs `ai-memory install-self-routing` whenever `ai-memory` is on `PATH`. |
+
+---
+
+## Engineering Philosophy (Anti-Ceremony & Evidence-First)
+
+This kit intentionally avoids "Harness / Loop / Graph Engineering" hype and Waterfall-2.0 prose specs:
+
+1. **Single strong Frontier agent + tests + `ai-memory` is the default** — multi-agent committees multiply failure modes (`0.9^10 ≈ 35%`) and break implicit design coherence on linear coding tasks.
+2. **Selective Delegation, never blanket delegation** — keep `< 15`-line edits, clean PR merges, architecture, security inspection, and remote Git mutations on Frontier; delegate only high-leverage iterative build/test loops (`> 15` lines / `≥ 3` cycles), independent parallel read-only scans, and `[SHOULD-FIX]` polish (to Fast cloud tiers or an optional local 16–32 GB GPU via `/local-worker`).
+3. **No-Thrift-In-Audit Iron Law** — never let token-saving discipline weaken code review, security checks, or regression assertions (*Thrift Leakage*).
+4. **Code + Tests + Distilled Wiki > Upfront Specs** — prose specs don't compile and rot on the first hotfix; `ai-memory` distills durable decisions *from* completed work so you can switch harnesses freely without losing context.
 
 ---
 

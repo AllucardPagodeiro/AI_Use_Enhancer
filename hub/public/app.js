@@ -1110,8 +1110,8 @@ function renderPerformance() {
     },
     {
       id: "offload",
-      name: isPt ? "Offload de Subagentes & Modelos (Fast / Balanced)" : "Subagent & Model Offload (Fast / Balanced)",
-      sub: isPt ? "Rotear buscas e mecânica para Hydrogen/Flash/Haiku" : "Route exploration & boilerplate to Hydrogen/Flash/Haiku",
+      name: isPt ? "Offload Seletivo (Fast / Balanced / Worker Local)" : "Selective Offload (Fast / Balanced / Local Worker)",
+      sub: isPt ? "Delegar loops >15 linhas & buscas paralelas — nunca edições <15 linhas" : "Offload >15-line build/test loops & parallel scans — keep <15-line edits inline",
       live: `${nonFrontierPct.toFixed(1)}% (${fastPct.toFixed(1)}% Fast)`,
       target: "≥ 35%",
       impactUsd: fin.tierSavedUsd,
@@ -1365,12 +1365,12 @@ function renderPerformance() {
       severity: "err",
       badge: isPt ? `Potencial +${fmtMoney(extraOffloadUsd)}` : `Upside +${fmtMoney(extraOffloadUsd)}`,
       title: isPt
-        ? `Aumentar Offload para Fast/Balanced (hoje ${nonFrontierPct.toFixed(1)}% vs. meta 35%)`
-        : `Increase Fast/Balanced Tier Offload (currently ${nonFrontierPct.toFixed(1)}% vs. 35% target)`,
+        ? `Aumentar Offload Seletivo em loops pesados (hoje ${nonFrontierPct.toFixed(1)}% vs. meta 35%)`
+        : `Increase Selective Offload on heavy loops (currently ${nonFrontierPct.toFixed(1)}% vs. 35% target)`,
       body: isPt
-        ? `${fmtNum(sumSteps - nonFrontierSteps)} de ${fmtNum(sumSteps)} chamadas rodaram no modelo Frontier. Trocar o chat principal para Flash/Haiku em tarefas rotineiras e delegar buscas amplas para subagentes Flash reduz drasticamente o consumo de cota.`
-        : `${fmtNum(sumSteps - nonFrontierSteps)} of ${fmtNum(sumSteps)} calls ran on Frontier models. Switch the main chat to Flash/Haiku on mechanical tasks and delegate broad searches to Flash subagents.`,
-      action: isPt ? "Ação: usar Flash/Haiku em sessões mecânicas + invoke_subagent(Model='flash') ou /advisor" : "Action: use Flash/Haiku for routine chats + invoke_subagent(Model='flash') or /advisor",
+        ? `${fmtNum(sumSteps - nonFrontierSteps)} de ${fmtNum(sumSteps)} chamadas rodaram no Frontier. Evite comitês multi-agente em tarefas pequenas (<15 linhas ficam no Frontier), mas delegue loops iterativos de código/teste (>15 linhas), buscas paralelas e polimento [SHOULD-FIX] para Flash/Haiku ou GPU local (/local-worker).`
+        : `${fmtNum(sumSteps - nonFrontierSteps)} of ${fmtNum(sumSteps)} calls ran on Frontier. Avoid multi-agent committees on small edits (<15 lines stay on Frontier), but delegate iterative build/test loops (>15 lines), parallel scans, and [SHOULD-FIX] polish to Flash/Haiku or a local GPU (/local-worker).`,
+      action: isPt ? "Ação: delegação seletiva com Flash/Haiku ou /local-worker (sem cortar rigor de auditoria)" : "Action: selective delegation via Flash/Haiku or /local-worker (never cut audit rigor)",
     });
   }
   if (avgActivePerCall > 20000 || heavySessions.length > 0) {
@@ -1394,8 +1394,8 @@ function renderPerformance() {
         ? `Conter volume médio de Output (${fmtNum(avgOutPerCall)} tok/chamada vs. meta ≤ 1.8K)`
         : `Trim average Output volume (${fmtNum(avgOutPerCall)} tok/call vs. ≤ 1.8K target)`,
       body: isPt
-        ? `Tokens de Saída custam ~5× mais caro que Entrada e já representam ${fmtMoney(fin.outUsd)} (${outSharePct.toFixed(0)}% do valor simulado). Pedir diffs enxutos (Ponytail) e evitar relatórios longos sem pedido economiza direto na parcela mais cara.`
-        : `Output tokens cost ~5× Input and represent ${fmtMoney(fin.outUsd)} (${outSharePct.toFixed(0)}% of simulated value). Prefer minimal diffs (Ponytail) and skip unsolicited prose.`,
+        ? `Tokens de Saída custam ~5× mais caro que Entrada e já representam ${fmtMoney(fin.outUsd)} (${outSharePct.toFixed(0)}% do valor simulado). Prefira patches cirúrgicos (edit_file) e resumos curtos — mas nunca corte rigor de auditoria ou testes (evite Vazamento de Economia).`
+        : `Output tokens cost ~5× Input and represent ${fmtMoney(fin.outUsd)} (${outSharePct.toFixed(0)}% of simulated value). Prefer surgical patches and concise prose — never cut audit rigor or regression tests (avoid Thrift Leakage).`,
       action: isPt ? "Ação: manter Ponytail ativo e evitar gerar .md ou resumos longos sem necessidade" : "Action: keep Ponytail active and avoid unsolicited markdown or verbose summaries",
     });
   }

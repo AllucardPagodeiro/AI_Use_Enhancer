@@ -5,9 +5,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { REPO_ROOT, listBundledPlugins, runSync } from "./sync-env.mjs";
+import { acquireLock, redactSecrets, runPreflight } from "./local-worker.mjs";
 
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "ai-sync-test-"));
 
@@ -35,15 +37,15 @@ try {
       `Missing LICENSE file in vendored plugin: ${thirdParty}`
     );
   }
-  // Verify all 16 slash-only skills in maintainer-ops have disable-model-invocation: true
+  // Verify all 17 slash-only skills in maintainer-ops have disable-model-invocation: true
   const moSkillsDir = path.join(REPO_ROOT, "plugins", "maintainer-ops", "skills");
   const moSkills = fs.readdirSync(moSkillsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.equal(moSkills.length, 16, `Expected 16 maintainer-ops skills, found ${moSkills.length}`);
+  assert.equal(moSkills.length, 17, `Expected 17 maintainer-ops skills, found ${moSkills.length}`);
   for (const s of moSkills) {
     const md = fs.readFileSync(path.join(moSkillsDir, s, "SKILL.md"), "utf8");
     assert.ok(/disable-model-invocation:\s*true/.test(md), `maintainer-ops skill ${s} must set disable-model-invocation: true`);
   }
-  console.log("[PASS] 1/5 All 10 bundled plugins, upstream LICENSEs & 16 zero-token slash skills verified");
+  console.log("[PASS] 1/5 All 10 bundled plugins, upstream LICENSEs & 17 zero-token slash skills verified");
 
   // 2. Dry-run must write zero files
   const dryRes = runSync(["--dry-run", "--target", "both", "--home", tmpHome]);
@@ -86,7 +88,7 @@ try {
   const claudeSettings = JSON.parse(fs.readFileSync(path.join(tmpHome, ".claude", "settings.json"), "utf8"));
   assert.equal(claudeSettings.theme, "dark", "Existing Claude settings keys must be preserved");
   assert.equal(claudeSettings.hooks.PreToolUse.length, 1);
-  for (const s of ["ponytail", "modern-web-guidance", "chrome-extensions", "unslop", "hallmark", "impeccable", "gh", "grilling", "tdd", "security-audit", "humanizer"]) {
+  for (const s of ["ponytail", "modern-web-guidance", "chrome-extensions", "unslop", "hallmark", "impeccable", "gh", "grilling", "tdd", "security-audit", "humanizer", "local-worker"]) {
     assert.ok(fs.existsSync(path.join(tmpHome, ".claude", "skills", s, "SKILL.md")), `Missing Claude skill: ${s}`);
   }
   console.log("[PASS] 3/5 --apply replicates Antigravity (10 plugins) & Claude Code (57+ skills) with safe backups");
@@ -118,9 +120,39 @@ try {
   });
   assert.equal(uRes.status, 0);
   assert.equal(uRes.stdout.trim(), "{}", "Installed impeccable-ui-hook.mjs must skip non-UI .py files instantly");
-  console.log("[PASS] 5/5 Installed hooks execute deterministically end-to-end");
+  console.log("[PASS] 5/6 Installed hooks execute deterministically end-to-end");
 
-  console.log("\nALL 5/5 SYNC-ENV REPLICATION TESTS PASSED.");
+  // 6. Local GPU worker helper: offline fallback, online mock /v1/models preflight, secret redaction & stale-PID lock
+  const mockSrv = http.createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ data: [{ id: "Qwen4-35B-A3B" }] }));
+  });
+  await new Promise((resolve) => mockSrv.listen(0, "127.0.0.1", resolve));
+  const mockPort = mockSrv.address().port;
+  try {
+    const online = await runPreflight(`http://127.0.0.1:${mockPort}/v1/models`, 1000);
+    assert.equal(online.available, true);
+    assert.deepEqual(online.models, ["Qwen4-35B-A3B"]);
+    assert.equal(online.fallback, null);
+  } finally {
+    await new Promise((resolve) => mockSrv.close(resolve));
+  }
+  const offline = await runPreflight(`http://127.0.0.1:${mockPort}/v1/models`, 300);
+  assert.equal(offline.available, false);
+  assert.equal(offline.fallback, "orchestrator");
+
+  const scrubbed = redactSecrets("Authorization: Bearer supersecretTOKEN1234567890 key=sk-abc123456789012345678");
+  assert.ok(!scrubbed.includes("supersecretTOKEN") && !scrubbed.includes("sk-abc123") && scrubbed.includes("[REDACTED]"));
+
+  const lockFile = path.join(tmpHome, "gpu.lock");
+  fs.writeFileSync(lockFile, JSON.stringify({ pid: 999999999 }) + "\n"); // stale PID
+  const release = acquireLock(lockFile, 1000);
+  assert.ok(fs.existsSync(lockFile));
+  release();
+  assert.equal(fs.existsSync(lockFile), false);
+  console.log("[PASS] 6/6 Local GPU worker preflight, fallback, redaction & stale-PID lock verified");
+
+  console.log("\nALL 6/6 SYNC-ENV & WORKER TESTS PASSED.");
 } finally {
   fs.rmSync(tmpHome, { recursive: true, force: true });
 }

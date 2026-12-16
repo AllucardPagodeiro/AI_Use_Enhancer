@@ -24,6 +24,8 @@ const TIER2_STEPS = 75;
 const TIER2_BYTES = 240_000;
 const HEAVY_ACTIVE_PER_CALL = 32_000;
 const FRONTIER_STREAK_NUDGE = 10;
+const HEAVY_OFFLOAD_ACTIVE = 18_000;
+const HEAVY_OFFLOAD_BYTES = 90_000;
 const TAIL_BYTES = 65_536;
 const MAX_ROUTED_SKILLS_PER_TURN = 2;
 
@@ -58,6 +60,7 @@ const SKILL_INTENT_RULES = [
   { skill: "to-spec", plugin: "mattpocock-skills", label: "synthesize conversation into spec", re: /\b(transformar\s+(isso\s+)?em\s+(uma?\s+)?spec|turn\s+.*into\s+(a\s+)?spec|gerar\s+(uma?\s+)?especificacao\s+tecnica)\b/i },
   { skill: "to-tickets", plugin: "mattpocock-skills", label: "break plan into tracer-bullet tickets", re: /\b(quebrar\s+(em|o\s+plano\s+em)\s+tickets?|break\s+.*into\s+tickets?|tracer[- ]?bullet\s+tickets?)\b/i },
   { skill: "ai-jail", plugin: "ai-jail-guard", label: "ai-jail-guard & OS sandbox config", re: /\b(ai[- ]?jail|sandbox\s+do\s+os|akitaonrails|ai-jail-guard\.json)\b/i },
+  { skill: "local-worker", plugin: "maintainer-ops", label: "selective hybrid delegation to local GPU LLM", re: /\b(local[- ]?qwen|local[- ]?worker|llama[- ]?server|modelo\s+local|gpu\s+local|rtx\s*(3090|4080|4090|5080|5090)|delegar?\s+.*(qwen|local)|ollama\s+worker)\b/i },
 ];
 
 function emit(obj) {
@@ -361,9 +364,14 @@ function handleContextCheck(payload, isClaudeCode) {
         ? `${steps} steps, ~${kb} KB`
         : `~${kb} KB transcript`;
     bannerNotice = `Auto-Pilot: ${urgency} (${stats}). Run /compact to keep context sharp, cut uncached input spikes, and preserve quota.`;
-  } else if (!state.offloadNudged && !tail.usedOffload && tail.frontierStreak >= FRONTIER_STREAK_NUDGE) {
+  } else if (
+    !state.offloadNudged &&
+    !tail.usedOffload &&
+    tail.frontierStreak >= FRONTIER_STREAK_NUDGE &&
+    (tail.avgActive >= HEAVY_OFFLOAD_ACTIVE || bytes >= HEAVY_OFFLOAD_BYTES || tail.frontierStreak >= 14)
+  ) {
     state.offloadNudged = true;
-    bannerNotice = `Auto-Pilot: ${tail.frontierStreak}+ consecutive Frontier calls with 0 Fast offload. Delegate broad reads, boilerplate, or fixtures to Flash/Haiku subagents (or use /advisor) to stretch quota without losing quality.`;
+    bannerNotice = `Auto-Pilot: ${tail.frontierStreak}+ consecutive heavy-context Frontier calls with 0 offload. For self-contained iterative loops (>15 lines) or parallel read-only sweeps, delegate selectively to Flash/Haiku (or /local-worker) — keep <15-line edits & audit rigor directly on Frontier.`;
   }
 
   if (stateFile && (bytes !== 0 || state.lastPromptKey || bannerNotice)) saveState(stateFile, state);
