@@ -15,10 +15,13 @@ const TEMPLATE_DIR =
   process.env.AI_ENHANCER_TEMPLATES_DIR ||
   path.resolve(__dirname, "..", "..", "..", "templates", "project-harness");
 
-const TIER1_STEPS = 60;
-const TIER1_BYTES = 180_000;
-const TIER2_STEPS = 120;
-const TIER2_BYTES = 360_000;
+const TIER1_STEPS = 35;
+const TIER1_BYTES = 120_000;
+const TIER2_STEPS = 75;
+const TIER2_BYTES = 240_000;
+const HEAVY_ACTIVE_PER_CALL = 32_000;
+const FRONTIER_STREAK_NUDGE = 10;
+const TAIL_BYTES = 65_536;
 
 function emit(obj) {
   process.stdout.write(JSON.stringify(obj) + "\n");
@@ -72,7 +75,7 @@ function loadState(stateFile) {
   } catch {
     // Ignore corrupt temp state.
   }
-  return { notifiedTier: 0, lastBytes: 0 };
+  return { notifiedTier: 0, lastBytes: 0, offloadNudged: false };
 }
 
 function saveState(stateFile, state) {
@@ -81,6 +84,74 @@ function saveState(stateFile, state) {
   } catch {
     // Non-fatal.
   }
+}
+
+function inspectTranscriptTail(tPath, fileBytes) {
+  const out = { frontierStreak: 0, usedOffload: false, recentCalls: 0, avgActive: 0 };
+  if (!tPath || fileBytes <= 0) return out;
+  let fd;
+  try {
+    fd = fs.openSync(tPath, "r");
+    const readLen = Math.min(fileBytes, TAIL_BYTES);
+    const buf = Buffer.allocUnsafe(readLen);
+    fs.readSync(fd, buf, 0, readLen, fileBytes - readLen);
+    const lines = buf.toString("utf8").split(/\r?\n/);
+    let sumActive = 0;
+    let calls = 0;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i].trim();
+      if (!line.startsWith("{")) continue;
+      let rec;
+      try { rec = JSON.parse(line); } catch { continue; }
+
+      const toolCalls = Array.isArray(rec.tool_calls) ? rec.tool_calls : [];
+      if (toolCalls.some((tc) => tc?.name === "invoke_subagent" || tc?.name === "Agent")) {
+        out.usedOffload = true;
+      }
+
+      const model = String(rec.model || rec?.message?.model || "").toLowerCase();
+      const usage = rec?.message?.usage || rec;
+      const inTok = Number(usage.input_tokens || 0);
+      const outTok = Number(usage.output_tokens || 0);
+      if (!model && inTok === 0 && outTok === 0) continue;
+
+      calls++;
+      sumActive += inTok + outTok;
+
+      const isFastOrBal = /\b(flash|hydrogen|haiku|sonnet|mini|lite)\b/.test(model);
+      const isFrontier = /\b(neon|opus|carbon|argon|gpt-5|pro)\b/.test(model);
+      if (isFastOrBal) {
+        out.usedOffload = true;
+      } else if (isFrontier && !out.usedOffload) {
+        out.frontierStreak++;
+      }
+      if (calls >= 14) break;
+    }
+    out.recentCalls = calls;
+    out.avgActive = calls > 0 ? Math.round(sumActive / calls) : 0;
+  } catch {
+    // Best-effort telemetry tail scan only.
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch { /* ignore */ }
+    }
+  }
+  return out;
+}
+
+function formatNotice(notice, isClaudeCode) {
+  if (isClaudeCode) return { systemMessage: notice };
+  // Empty systemMessage + user_markdown renders inline in Antigravity at 0 model tokens.
+  return {
+    injectSteps: [
+      {
+        systemMessage: {
+          systemMessage: "",
+          metadata: { user_markdown: `> **${notice}**` },
+        },
+      },
+    ],
+  };
 }
 
 function handleContextCheck(payload, isClaudeCode) {
@@ -95,16 +166,20 @@ function handleContextCheck(payload, isClaudeCode) {
   }
 
   const stateFile = convId ? path.join(os.tmpdir(), `ai-autopilot-${convId}.json`) : "";
-  const state = stateFile ? loadState(stateFile) : { notifiedTier: 0, lastBytes: 0 };
+  const state = stateFile ? loadState(stateFile) : { notifiedTier: 0, lastBytes: 0, offloadNudged: false };
 
-  // Re-arm watchdog when /compact shrinks the transcript noticeably.
+  // Re-arm watchdogs when /compact shrinks the transcript noticeably.
   if (state.lastBytes > 0 && bytes > 0 && bytes < state.lastBytes * 0.6) {
     state.notifiedTier = 0;
+    state.offloadNudged = false;
   }
+
+  const tail = inspectTranscriptTail(tPath, bytes);
+  const heavyActive = tail.recentCalls >= 4 && tail.avgActive >= HEAVY_ACTIVE_PER_CALL;
 
   let tier = 0;
   if (steps >= TIER2_STEPS || bytes >= TIER2_BYTES) tier = 2;
-  else if (steps >= TIER1_STEPS || bytes >= TIER1_BYTES) tier = 1;
+  else if (steps >= TIER1_STEPS || bytes >= TIER1_BYTES || heavyActive) tier = 1;
 
   state.lastBytes = bytes;
 
@@ -112,24 +187,21 @@ function handleContextCheck(payload, isClaudeCode) {
     state.notifiedTier = tier;
     if (stateFile) saveState(stateFile, state);
     const kb = Math.round(bytes / 1024);
-    const urgency = tier === 2 ? "Very long conversation" : "Long conversation";
-    const stats = steps > 0 ? `${steps} steps, ~${kb} KB` : `~${kb} KB transcript`;
-    const notice = `Auto-Pilot: ${urgency} (${stats}). Run /compact to preserve key decisions, reduce token spend, and avoid context rot.`;
+    const urgency = tier === 2 ? "Very long conversation" : heavyActive ? "High active-token intensity" : "Growing conversation";
+    const stats = heavyActive
+      ? `~${Math.round(tail.avgActive / 1000)}K active tok/call`
+      : steps > 0
+        ? `${steps} steps, ~${kb} KB`
+        : `~${kb} KB transcript`;
+    const notice = `Auto-Pilot: ${urgency} (${stats}). Run /compact to keep context sharp, cut uncached input spikes, and preserve quota.`;
+    return formatNotice(notice, isClaudeCode);
+  }
 
-    if (isClaudeCode) {
-      return { systemMessage: notice };
-    }
-    // Empty systemMessage + user_markdown renders inline in Antigravity at 0 model tokens.
-    return {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: "",
-            metadata: { user_markdown: `> **${notice}**` },
-          },
-        },
-      ],
-    };
+  if (!state.offloadNudged && !tail.usedOffload && tail.frontierStreak >= FRONTIER_STREAK_NUDGE) {
+    state.offloadNudged = true;
+    if (stateFile) saveState(stateFile, state);
+    const notice = `Auto-Pilot: ${tail.frontierStreak}+ consecutive Frontier calls with 0 Fast offload. Delegate broad reads, boilerplate, or fixtures to Flash/Haiku subagents (or use /advisor) to stretch quota without losing quality.`;
+    return formatNotice(notice, isClaudeCode);
   }
 
   if (stateFile && bytes !== 0) saveState(stateFile, state);

@@ -672,7 +672,9 @@ function collectPluginsRulesHooks(paths) {
       let slashOnly = 0;
       for (const sf of skillFiles) {
         try {
-          if (/disable-model-invocation:\s*true/i.test(fs.readFileSync(sf, "utf8").slice(0, 800))) slashOnly++;
+          const head = fs.readFileSync(sf, "utf8").slice(0, 2500);
+          const fm = head.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+          if (fm && /disable-model-invocation:\s*true/i.test(fm[1])) slashOnly++;
         } catch { /* ignore */ }
       }
       const hasHooks = fs.existsSync(path.join(pDir, "hooks.json"));

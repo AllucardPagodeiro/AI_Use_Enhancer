@@ -157,6 +157,11 @@ function syncAntigravity(opts, plugins, report) {
   }
 
   for (const name of plugins) {
+    // Avoid duplicate Antigravity registration when impeccable already lives in ~/.gemini/config/skills/impeccable
+    if (name === "impeccable" && fs.existsSync(path.join(cfgRoot, "skills", "impeccable", "SKILL.md"))) {
+      report.antigravity.plugins.push({ name, skills: ["impeccable"], dest: path.join(cfgRoot, "skills", "impeccable"), skippedDuplicate: true });
+      continue;
+    }
     const src = path.join(PLUGINS_SRC, name);
     const dst = path.join(pluginsDst, name);
     copyDirClean(src, dst, dryRun);
@@ -209,8 +214,9 @@ function syncAntigravity(opts, plugins, report) {
         ],
         Stop: [
           {
-            matcher: "",
-            hooks: [{ type: "command", command: `node "${hookScriptDst}"`, timeout: 30 }],
+            type: "command",
+            command: `node "${hookScriptDst}"`,
+            timeout: 30,
           },
         ],
       },
@@ -371,7 +377,9 @@ function verifyEnvironment(opts, plugins, targets) {
     const cfg = path.join(opts.homeDir, ".gemini", "config");
     for (const name of plugins) {
       const pDir = path.join(cfg, "plugins", name);
-      check(`antigravity:plugin:${name}`, fs.existsSync(pDir), pDir);
+      const standaloneSkill = name === "impeccable" ? path.join(cfg, "skills", "impeccable", "SKILL.md") : "";
+      const ok = fs.existsSync(pDir) || Boolean(standaloneSkill && fs.existsSync(standaloneSkill));
+      check(`antigravity:plugin:${name}`, ok, fs.existsSync(pDir) ? pDir : standaloneSkill || pDir);
     }
     check("antigravity:rule:skill-orchestration.md", fs.existsSync(path.join(cfg, "rules", "skill-orchestration.md")), "global rule");
     check("antigravity:hook:ai-jail-guard", fs.existsSync(path.join(cfg, "plugins", "ai-jail-guard", "hooks.json")), "PreToolUse");
