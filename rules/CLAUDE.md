@@ -20,6 +20,7 @@ Installed to `~/.claude/CLAUDE.md` by `scripts/sync-env.mjs` (or merge manually 
 - **Web platform:** `modern-web-guidance` before writing HTML/CSS/DOM code (and explicit `/chrome-extensions` for MV3).
 - **GitHub & Maintainer Ops:** prefer `gh` CLI skill over heavy GitHub MCP; invoke zero-fixed-token slash skills when needed (`/security-audit`, `/pr-audit`, `/pr-post-audit`, `/iss-audit`, `/github-resolution`, `/release`, `/reflect`, `/humanizer`, `/clonedeps`, `/worktrees`, `/post-refactor`, `/disk-cleanup`, `/correct`, `/verify-this`, `/advisor`, `/cli-for-agents`).
 - **Engineering workflows:** `ponytail` (explicit `/ponytail-review`, `/ponytail-audit`), `mattpocock-skills` (auto: `grilling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `domain-modeling`; explicit slash: `/prototype`, `/research`, `/pr`, `/wizard`, `/writing-for-agents`), and `ai-memory` (if installed).
+- **Just-In-Time Slash-Skill Loading:** When `auto-pilot` surfaces a slash-only skill path — or when the user's intent clearly matches a bundled slash-only skill by meaning even without exact keywords — read its `SKILL.md` (`~/.claude/skills/<skill>/SKILL.md`) before acting; ignore silently if it does not genuinely fit.
 
 ## 4. Fresh-Evidence Gate & Safety
 - Never claim something "works" or "passes" without fresh tool/test output on the current files (`/verify-this`).

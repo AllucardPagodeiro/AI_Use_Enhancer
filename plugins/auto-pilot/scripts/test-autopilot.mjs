@@ -12,10 +12,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AUTOPILOT = path.join(__dirname, "autopilot.mjs");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ai-autopilot-test-"));
 
-function runHook(payload) {
+function runHook(payload, extraEnv = {}) {
   const res = spawnSync(process.execPath, [AUTOPILOT], {
     input: JSON.stringify(payload),
     encoding: "utf8",
+    env: { ...process.env, ...extraEnv },
   });
   assert.equal(res.status, 0, `autopilot exited ${res.status}: ${res.stderr}`);
   return JSON.parse(res.stdout.trim());
@@ -115,12 +116,120 @@ try {
     {}
   );
 
+  // 7. JIT Slash-Skill Router on Antigravity (PT-BR without accents, invocationNum === 0 only, debounced per session)
+  const fakeHome = path.join(tmp, "fake-home");
+  const agyChromeSkill = path.join(fakeHome, ".gemini", "config", "plugins", "modern-web-guidance-plugin", "skills", "chrome-extensions", "SKILL.md");
+  const ccSecSkill = path.join(fakeHome, ".claude", "skills", "security-audit", "SKILL.md");
+  const ccHumSkill = path.join(fakeHome, ".claude", "skills", "humanizer", "SKILL.md");
+  for (const f of [agyChromeSkill, ccSecSkill, ccHumSkill]) {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, "---\nname: test\ndisable-model-invocation: true\n---\n");
+  }
+
+  const skillTranscript = path.join(tmp, "agy-skill.jsonl");
+  const agySkillId = `test-agyskill-${Date.now()}`;
+  fs.writeFileSync(
+    skillTranscript,
+    JSON.stringify({
+      step_index: 1,
+      type: "USER_INPUT",
+      source: "USER_EXPLICIT",
+      content: "<USER_REQUEST>\npreciso criar uma extensao do chrome usando manifest v3\n</USER_REQUEST>\n<ADDITIONAL_METADATA>now</ADDITIONAL_METADATA>",
+    }) + "\n"
+  );
+  // invocationNum > 0 (follow-up after tool call) must NOT fire skill router
+  assert.deepEqual(
+    runHook(
+      { hookEventName: "PreInvocation", conversationId: agySkillId, invocationNum: 2, initialNumSteps: 3, transcriptPath: skillTranscript },
+      { AI_ENHANCER_HOME: fakeHome }
+    ),
+    {}
+  );
+  // invocationNum === 0 fires once with exact verified SKILL.md path + user_markdown badge
+  const agySkillHit = runHook(
+    { hookEventName: "PreInvocation", conversationId: agySkillId, invocationNum: 0, initialNumSteps: 1, transcriptPath: skillTranscript },
+    { AI_ENHANCER_HOME: fakeHome }
+  );
+  assert.ok(agySkillHit.injectSteps[0].systemMessage.systemMessage.includes("/chrome-extensions"));
+  assert.ok(agySkillHit.injectSteps[0].systemMessage.systemMessage.includes("chrome-extensions"));
+  assert.ok(agySkillHit.injectSteps[0].systemMessage.metadata.user_markdown.includes("/chrome-extensions"));
+  // Repeat on same prompt or same skill later in session stays silent (debounced)
+  fs.appendFileSync(
+    skillTranscript,
+    JSON.stringify({ step_index: 5, type: "USER_INPUT", source: "USER_EXPLICIT", content: "<USER_REQUEST>\najusta o manifest v3 da extensao do chrome\n</USER_REQUEST>" }) + "\n"
+  );
+  assert.deepEqual(
+    runHook(
+      { hookEventName: "PreInvocation", conversationId: agySkillId, invocationNum: 0, initialNumSteps: 5, transcriptPath: skillTranscript },
+      { AI_ENHANCER_HOME: fakeHome }
+    ),
+    {}
+  );
+
+  // 8. JIT Slash-Skill Router on Claude Code: bilingual multi-hit, explicit /slash skip, uninstalled skip, zero false-positives
+  const ccSkillId = `test-ccskill-${Date.now()}`;
+  // Explicit /slash command -> skip (user already invoked it)
+  assert.deepEqual(
+    runHook(
+      { hook_event_name: "UserPromptSubmit", session_id: ccSkillId, prompt: "/security-audit check auth" },
+      { AI_ENHANCER_HOME: fakeHome }
+    ),
+    {}
+  );
+  // Unrelated ordinary prompt -> silent (0 tokens)
+  assert.deepEqual(
+    runHook(
+      { hook_event_name: "UserPromptSubmit", session_id: ccSkillId, prompt: "corrige o bug no botao de login que nao salva o token" },
+      { AI_ENHANCER_HOME: fakeHome }
+    ),
+    {}
+  );
+  // Matching prompt for uninstalled skill (/release not created in fakeHome) -> silent
+  assert.deepEqual(
+    runHook(
+      { hook_event_name: "UserPromptSubmit", session_id: ccSkillId, prompt: "vamos preparar uma release nova e gerar changelog" },
+      { AI_ENHANCER_HOME: fakeHome }
+    ),
+    {}
+  );
+  // PT-BR accented multi-skill match (security-audit + humanizer installed in fakeHome)
+  const ccMultiHit = runHook(
+    { hook_event_name: "UserPromptSubmit", session_id: ccSkillId, prompt: "faz uma auditoria de segurança no auth e humaniza o texto com cara de IA" },
+    { AI_ENHANCER_HOME: fakeHome }
+  );
+  assert.ok(ccMultiHit.hookSpecificOutput.additionalContext.includes("/security-audit"));
+  assert.ok(ccMultiHit.hookSpecificOutput.additionalContext.includes("/humanizer"));
+  assert.ok(ccMultiHit.hookSpecificOutput.additionalContext.includes("SKILL.md"));
+
+  // 9. Combined /compact + JIT skill match coexist cleanly without shadowing each other
+  const comboTranscript = path.join(tmp, "combo.jsonl");
+  const comboId = `test-combo-${Date.now()}`;
+  fs.writeFileSync(
+    comboTranscript,
+    "x".repeat(135_000) +
+      "\n" +
+      JSON.stringify({
+        step_index: 40,
+        type: "USER_INPUT",
+        source: "USER_EXPLICIT",
+        content: "<USER_REQUEST>\npreciso criar uma extensão do Chrome MV3\n</USER_REQUEST>",
+      }) +
+      "\n"
+  );
+  const comboOut = runHook(
+    { hookEventName: "PreInvocation", conversationId: comboId, invocationNum: 0, initialNumSteps: 40, transcriptPath: comboTranscript },
+    { AI_ENHANCER_HOME: fakeHome }
+  );
+  assert.equal(comboOut.injectSteps.length, 2);
+  assert.ok(comboOut.injectSteps[0].systemMessage.systemMessage.includes("/chrome-extensions"));
+  assert.ok(comboOut.injectSteps[1].systemMessage.metadata.user_markdown.includes("/compact"));
+
   // Cleanup temp state files created by test IDs
-  for (const id of [ccId, agyId, heavyId, driftId, balId]) {
+  for (const id of [ccId, agyId, heavyId, driftId, balId, agySkillId, ccSkillId, comboId]) {
     fs.rmSync(path.join(os.tmpdir(), `ai-autopilot-${id}.json`), { force: true });
   }
 
-  console.log("ALL 11/11 AUTO-PILOT TESTS PASSED (Claude Code + Antigravity).");
+  console.log("ALL 14/14 AUTO-PILOT TESTS PASSED (Claude Code + Antigravity + JIT Skill Router).");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
