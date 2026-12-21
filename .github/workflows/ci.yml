@@ -23,6 +23,8 @@ jobs:
         run: node hub/test-hub.mjs
       - name: Run environment replicator (sync-env) tests
         run: node scripts/test-sync-env.mjs
+      - name: Run Local Code Graph tests
+        run: node scripts/test-code-graph.mjs
 
   test-windows:
     runs-on: windows-latest
@@ -31,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run full Windows test suite (including PowerShell ai-clean-all.ps1, Control Hub & sync-env)
+      - name: Run full Windows test suite (including PowerShell ai-clean-all.ps1, Control Hub, sync-env & Code Graph)
         shell: pwsh
         run: |
           node plugins/ai-jail-guard/scripts/test-guard.mjs
@@ -39,3 +41,4 @@ jobs:
           node scripts/test-cleanup-pipeline.mjs
           node hub/test-hub.mjs
           node scripts/test-sync-env.mjs
+          node scripts/test-code-graph.mjs

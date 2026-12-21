@@ -539,6 +539,24 @@ export const GLOSSARY_TERMS = [
       analogy: "Um arquiteto segurando a planta limpa enquanto a oficina da casa faz a fabricação pesada repetitiva.",
     },
   },
+  {
+    id: "code-graph",
+    cat: "opt",
+    view: "environment",
+    related: ["fast-offload", "compact", "cli-toolchain", "slash-skill"],
+    en: {
+      term: "Local Code Graph & Blast Radius (/code-graph)",
+      aka: "Zero-cloud symbol, call-path & impact map",
+      plain: "A local index (`.codegraph/graph.json`) of symbols, imports, call paths, and test links inspired by SpannerCG — with zero cloud cost and 0 fixed MCP tokens. One `explore` call returns verbatim line-numbered source slices, shortest call paths, and pre-edit blast radius (including affected tests), cutting multi-turn grep/Read exploration by up to 50%.",
+      analogy: "Checking the building's wiring blueprint before cutting a wall instead of opening twenty walls one by one.",
+    },
+    pt: {
+      term: "Grafo de Código Local & Raio de Impacto (/code-graph)",
+      aka: "Mapa local de símbolos, chamadas e testes (0 nuvem)",
+      plain: "Um índice local (`.codegraph/graph.json`) de símbolos, imports, cadeias de chamada e testes inspirado no SpannerCG — sem custo de nuvem e com 0 tokens fixos de MCP. Uma única chamada `explore` devolve o trecho exato numerado, o caminho de chamadas e o raio de impacto (incluindo testes afetados), cortando até 50% dos tokens gastos em varreduras grep/Read.",
+      analogy: "Consultar a planta elétrica da casa antes de quebrar a parede, em vez de abrir vinte paredes no chute.",
+    },
+  },
 ];
 
 // Maps each (i) tooltip key to its primary Glossary term ID so every popover can deep-link to the Glossary.

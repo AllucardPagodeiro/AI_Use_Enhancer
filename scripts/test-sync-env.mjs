@@ -37,15 +37,15 @@ try {
       `Missing LICENSE file in vendored plugin: ${thirdParty}`
     );
   }
-  // Verify all 17 slash-only skills in maintainer-ops have disable-model-invocation: true
+  // Verify all 18 slash-only skills in maintainer-ops have disable-model-invocation: true
   const moSkillsDir = path.join(REPO_ROOT, "plugins", "maintainer-ops", "skills");
   const moSkills = fs.readdirSync(moSkillsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  assert.equal(moSkills.length, 17, `Expected 17 maintainer-ops skills, found ${moSkills.length}`);
+  assert.equal(moSkills.length, 18, `Expected 18 maintainer-ops skills, found ${moSkills.length}`);
   for (const s of moSkills) {
     const md = fs.readFileSync(path.join(moSkillsDir, s, "SKILL.md"), "utf8");
     assert.ok(/disable-model-invocation:\s*true/.test(md), `maintainer-ops skill ${s} must set disable-model-invocation: true`);
   }
-  console.log("[PASS] 1/5 All 10 bundled plugins, upstream LICENSEs & 17 zero-token slash skills verified");
+  console.log("[PASS] 1/6 All 10 bundled plugins, upstream LICENSEs & 18 zero-token slash skills verified");
 
   // 2. Dry-run must write zero files
   const dryRes = runSync(["--dry-run", "--target", "both", "--home", tmpHome]);
@@ -88,7 +88,7 @@ try {
   const claudeSettings = JSON.parse(fs.readFileSync(path.join(tmpHome, ".claude", "settings.json"), "utf8"));
   assert.equal(claudeSettings.theme, "dark", "Existing Claude settings keys must be preserved");
   assert.equal(claudeSettings.hooks.PreToolUse.length, 1);
-  for (const s of ["ponytail", "modern-web-guidance", "chrome-extensions", "unslop", "hallmark", "impeccable", "gh", "grilling", "tdd", "security-audit", "humanizer", "local-worker"]) {
+  for (const s of ["ponytail", "modern-web-guidance", "chrome-extensions", "unslop", "hallmark", "impeccable", "gh", "grilling", "tdd", "security-audit", "humanizer", "local-worker", "code-graph"]) {
     assert.ok(fs.existsSync(path.join(tmpHome, ".claude", "skills", s, "SKILL.md")), `Missing Claude skill: ${s}`);
   }
   console.log("[PASS] 3/5 --apply replicates Antigravity (10 plugins) & Claude Code (57+ skills) with safe backups");

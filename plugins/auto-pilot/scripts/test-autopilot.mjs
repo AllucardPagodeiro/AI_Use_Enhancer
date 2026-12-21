@@ -34,12 +34,17 @@ try {
   const agyStart = runHook({ hookEventName: "SessionStart", workspacePaths: [bareRepo] });
   assert.ok(agyStart.injectSteps[0].systemMessage.systemMessage.includes("starter harness"));
 
-  // 2. Repo with CLAUDE.md -> silent
+  // 2. Repo with CLAUDE.md -> silent; repo with .codegraph/graph.json -> surfaces Local Code Graph hint
   const configuredRepo = path.join(tmp, "configured-repo");
   fs.mkdirSync(configuredRepo, { recursive: true });
   fs.writeFileSync(path.join(configuredRepo, "package.json"), "{}");
   fs.writeFileSync(path.join(configuredRepo, "CLAUDE.md"), "# Rules\n");
   assert.deepEqual(runHook({ hook_event_name: "SessionStart", cwd: configuredRepo }), {});
+
+  fs.mkdirSync(path.join(configuredRepo, ".codegraph"), { recursive: true });
+  fs.writeFileSync(path.join(configuredRepo, ".codegraph", "graph.json"), "{}");
+  const cgStart = runHook({ hookEventName: "SessionStart", workspacePaths: [configuredRepo] });
+  assert.ok(cgStart.injectSteps[0].systemMessage.systemMessage.includes("Local Code Graph detected"));
 
   // 3. Claude Code transcript bloat -> reminds once, stays silent on repeat, re-arms after /compact shrink
   const ccTranscript = path.join(tmp, "cc.jsonl");

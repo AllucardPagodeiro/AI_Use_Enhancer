@@ -24,6 +24,8 @@ build/
 coverage/
 
 # Temporary AI / agent artifacts
+.codegraph/
+.spannercg/
 .hallmark/
 unslop-story/
 .clonedeps/

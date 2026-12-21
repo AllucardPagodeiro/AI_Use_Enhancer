@@ -61,6 +61,7 @@ const SKILL_INTENT_RULES = [
   { skill: "to-tickets", plugin: "mattpocock-skills", label: "break plan into tracer-bullet tickets", re: /\b(quebrar\s+(em|o\s+plano\s+em)\s+tickets?|break\s+.*into\s+tickets?|tracer[- ]?bullet\s+tickets?)\b/i },
   { skill: "ai-jail", plugin: "ai-jail-guard", label: "ai-jail-guard & OS sandbox config", re: /\b(ai[- ]?jail|sandbox\s+do\s+os|akitaonrails|ai-jail-guard\.json)\b/i },
   { skill: "local-worker", plugin: "maintainer-ops", label: "selective hybrid delegation to local GPU LLM", re: /\b(local[- ]?qwen|local[- ]?worker|llama[- ]?server|modelo\s+local|gpu\s+local|rtx\s*(3090|4080|4090|5080|5090)|delegar?\s+.*(qwen|local)|ollama\s+worker)\b/i },
+  { skill: "code-graph", plugin: "maintainer-ops", label: "local code graph explore & blast-radius analysis", re: /\b(code[- ]?graph|spannercg|grafo\s+de\s+codigo|blast\s+radius|raio\s+de\s+impacto|impact\s+analysis|analise\s+de\s+impacto|quem\s+chama|call\s+path|rastre(ar|ia)\s+o\s+fluxo|codigo\s+morto|dead[- ]?code|dependencias?\s+circulares?|circular\s+dependenc\w*)\b/i },
 ];
 
 function emit(obj) {
@@ -78,24 +79,37 @@ function handleSessionStart(payload, isClaudeCode) {
   const wsPath = path.resolve(ws);
   if (wsPath.toLowerCase() === HOME || !fs.existsSync(wsPath)) return {};
 
+  const hasCodeGraph = fs.existsSync(path.join(wsPath, ".codegraph", "graph.json"));
   const hasHarness = ["CLAUDE.md", "AGENTS.md", "GEMINI.md", ".ai-memory.toml", ".agents"].some((f) =>
     fs.existsSync(path.join(wsPath, f))
   );
-  if (hasHarness) return {};
 
-  const isCodeProject = [
-    ".git",
-    "package.json",
-    "pyproject.toml",
-    "requirements.txt",
-    "Cargo.toml",
-    "go.mod",
-    "index.html",
-    "src",
-  ].some((f) => fs.existsSync(path.join(wsPath, f)));
-  if (!isCodeProject) return {};
+  const notes = [];
+  if (hasCodeGraph) {
+    notes.push(
+      `[auto-pilot] Local Code Graph detected (.codegraph/graph.json). Prefer "node scripts/code-graph.mjs explore \\"<query>\\"" / "impact <symbol>" before multi-turn grep/Read sweeps.`
+    );
+  }
+  if (!hasHarness) {
+    const isCodeProject = [
+      ".git",
+      "package.json",
+      "pyproject.toml",
+      "requirements.txt",
+      "Cargo.toml",
+      "go.mod",
+      "index.html",
+      "src",
+    ].some((f) => fs.existsSync(path.join(wsPath, f)));
+    if (isCodeProject) {
+      notes.push(
+        `[auto-pilot] This workspace has no CLAUDE.md, AGENTS.md, or .ai-memory.toml. Offer once (in 1 line) to copy the starter harness from "${TEMPLATE_DIR}" if the user is actively developing this project.`
+      );
+    }
+  }
+  if (notes.length === 0) return {};
 
-  const msg = `[auto-pilot] This workspace has no CLAUDE.md, AGENTS.md, or .ai-memory.toml. Offer once (in 1 line) to copy the starter harness from "${TEMPLATE_DIR}" if the user is actively developing this project.`;
+  const msg = notes.join("\n");
   if (isClaudeCode) {
     return {
       hookSpecificOutput: {
