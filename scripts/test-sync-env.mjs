@@ -80,6 +80,7 @@ try {
   assert.ok(fs.existsSync(path.join(tmpHome, ".gemini", "config", "plugins", "ponytail", "rules", "AGENTS.md")));
   assert.ok(fs.existsSync(path.join(tmpHome, ".gemini", "config", "plugins", "modern-web-guidance-plugin", "skills", "modern-web-guidance", "SKILL.md")));
   assert.ok(fs.existsSync(path.join(tmpHome, ".gemini", "config", "plugins", "unslop", "skills", "unslop", "SKILL.md")));
+  assert.ok(fs.existsSync(path.join(tmpHome, ".gemini", "config", "scripts", "code-graph.mjs")), "Global Antigravity code-graph.mjs must be installed");
 
   // Claude Code checks
   const claudeMd = fs.readFileSync(path.join(tmpHome, ".claude", "CLAUDE.md"), "utf8");
@@ -88,6 +89,7 @@ try {
   const claudeSettings = JSON.parse(fs.readFileSync(path.join(tmpHome, ".claude", "settings.json"), "utf8"));
   assert.equal(claudeSettings.theme, "dark", "Existing Claude settings keys must be preserved");
   assert.equal(claudeSettings.hooks.PreToolUse.length, 1);
+  assert.ok(fs.existsSync(path.join(tmpHome, ".claude", "hooks", "ai-use-enhancer", "code-graph.mjs")), "Global Claude code-graph.mjs must be installed");
   for (const s of ["ponytail", "modern-web-guidance", "chrome-extensions", "unslop", "hallmark", "impeccable", "gh", "grilling", "tdd", "security-audit", "humanizer", "local-worker", "code-graph"]) {
     assert.ok(fs.existsSync(path.join(tmpHome, ".claude", "skills", s, "SKILL.md")), `Missing Claude skill: ${s}`);
   }

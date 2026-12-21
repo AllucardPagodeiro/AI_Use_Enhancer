@@ -101,6 +101,7 @@ try {
     assert.equal(demoData.mode, "demo");
     assert.ok(demoData.records.length >= 15);
     assert.ok(demoData.aiMemory.graph.nodes.length >= 10);
+    assert.ok(demoData.environment.codeGraph?.installed && demoData.environment.codeGraph.events.length >= 4, "Demo snapshot should include Local Code Graph telemetry");
     assert.ok(demoData.pricing && demoData.pricing.usdToBrl > 1, "Snapshot should include pricing & FX rate");
     console.log("[PASS] 3/7 Demo server serves HTML + rich telemetry snapshot + pricing");
 

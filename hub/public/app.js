@@ -407,10 +407,24 @@ function computeCostsAndSavings(recs) {
   const avgInRate = weightedInRateDen > 0 ? weightedInRateNum / weightedInRateDen : 2.5;
   const slashSavedUsd = (slashSavedTok / 1e6) * avgInRate;
 
-  // 4. ai-memory ingest noise dropped
+  // 4. Local Code Graph (explore / impact / callers / dead-code) measured avoided full-file reads
+  const cg = state.snapshot?.environment?.codeGraph || { installed: false, events: [] };
+  const cutoff = getCutoffMs();
+  const cgEvents = (cg.events || []).filter((e) => {
+    if (cutoff && Date.parse(e.day + "T23:59:59Z") < cutoff) return false;
+    if (state.project && e.project !== state.project) return false;
+    return true;
+  });
+  const cgQueryEvents = cgEvents.filter((e) => e.cmd !== "index" && e.cmd !== "sync");
+  const cgQueries = cgQueryEvents.length;
+  const cgAvoidedTok = cgQueryEvents.reduce((s, e) => s + (e.avoidedTokens || 0), 0);
+  const cgSavedUsd = (cgAvoidedTok / 1e6) * avgInRate;
+  const cgRepos = new Set(cgEvents.map((e) => e.project)).size;
+
+  // 5. ai-memory ingest noise dropped
   const droppedNoise = state.snapshot?.aiMemory?.ingest?.droppedByPolicy || 0;
-  const totalSavedUsd = cacheSavedUsd + tierSavedUsd + slashSavedUsd;
-  const totalSavedTok = cacheSavedTok + slashSavedTok;
+  const totalSavedUsd = cacheSavedUsd + tierSavedUsd + slashSavedUsd + cgSavedUsd;
+  const totalSavedTok = cacheSavedTok + slashSavedTok + cgAvoidedTok;
   const baselineUsd = totalUsd + totalSavedUsd;
   const netSavingsPct = baselineUsd > 0 ? (totalSavedUsd / baselineUsd) * 100 : 0;
 
@@ -426,6 +440,11 @@ function computeCostsAndSavings(recs) {
     slashOnlyCount,
     slashSavedTok,
     slashSavedUsd,
+    cgInstalled: Boolean(cg.installed),
+    cgQueries,
+    cgAvoidedTok,
+    cgSavedUsd,
+    cgRepos,
     droppedNoise,
     totalSavedUsd,
     totalSavedTok,
@@ -948,6 +967,20 @@ function renderCosts() {
       ],
     },
     {
+      key: "codegraph",
+      label: isPt ? "Grafo de Código Local (explore / impact)" : "Local Code Graph (explore / impact)",
+      value: Math.max(0.001, fin.cgSavedUsd),
+      meta: fin.cgQueries > 0
+        ? `${fmtMoney(fin.cgSavedUsd)} · ${fmtNum(fin.cgAvoidedTok)} tok (${fin.cgQueries} ${isPt ? "consultas" : "queries"})`
+        : (isPt ? (fin.cgInstalled ? "Instalado · 0 consultas no período" : "Não instalado") : (fin.cgInstalled ? "Installed · 0 queries in window" : "Not installed")),
+      color: "var(--primary)",
+      tooltipRows: [
+        [isPt ? "Consultas no período" : "Queries in window", String(fin.cgQueries)],
+        [isPt ? "Tokens de leitura evitados" : "Full-file read tokens avoided", fmtNum(fin.cgAvoidedTok)],
+        [isPt ? "Economia estimada" : "Est. savings", fmtMoney(fin.cgSavedUsd)],
+      ],
+    },
+    {
       key: "noise",
       label: isPt ? "Ruído Bloqueado no ai-memory" : "ai-memory Ingest Noise Blocked",
       value: Math.max(0.001, fin.totalSavedUsd * 0.08),
@@ -1087,8 +1120,11 @@ function renderPerformance() {
   const sMem = mem.online
     ? Math.round(clamp((noiseDropPct / 40) * 55 + (mem.derived.missingEmbeddings === 0 ? 25 : 5) + (mem.derived.llmStatus === "disabled" ? 20 : 10)))
     : 20;
+  const sCodeGraph = fin.cgInstalled
+    ? (fin.cgQueries > 0 ? Math.round(clamp(55 + Math.min(45, fin.cgQueries * 12))) : 50)
+    : 0;
 
-  const overallScore = Math.round(sCache * 0.25 + sOffload * 0.25 + sCompact * 0.15 + sSlash * 0.15 + sRules * 0.1 + ((sCli + sMem) / 2) * 0.1);
+  const overallScore = Math.round(sCache * 0.24 + sOffload * 0.24 + sCompact * 0.14 + sSlash * 0.14 + sRules * 0.09 + ((sCli + sMem) / 2) * 0.09 + sCodeGraph * 0.06);
   const badge = document.getElementById("nav-perf-badge");
   if (badge) badge.textContent = `${overallScore}/100`;
 
@@ -1173,6 +1209,19 @@ function renderPerformance() {
       impactText: isPt ? `Saída: ${fmtMoney(fin.outUsd)}` : `Output: ${fmtMoney(fin.outUsd)}`,
       score: sOut,
       view: "costs",
+    },
+    {
+      id: "codegraph",
+      name: isPt ? "Grafo de Código Local (explore / impact · 0-MCP)" : "Local Code Graph (explore / impact · 0-MCP)",
+      sub: fin.cgInstalled
+        ? (isPt ? `${fin.cgRepos} repo(s) medido(s) · 1 chamada substitui loops grep/Read` : `${fin.cgRepos} repo(s) measured · 1 call replaces grep/Read loops`)
+        : (isPt ? "Rode setup --apply para instalar globalmente" : "Run setup --apply to install globally"),
+      live: fin.cgQueries > 0 ? `${fin.cgQueries} ${isPt ? "consultas" : "queries"}` : (fin.cgInstalled ? (isPt ? "Pronto (0 uso)" : "Ready (0 uses)") : "Offline"),
+      target: isPt ? "≥ 4/período" : "≥ 4/window",
+      impactUsd: fin.cgSavedUsd,
+      impactText: fin.cgQueries > 0 ? `${fmtMoney(fin.cgSavedUsd)} · ${fmtNum(fin.cgAvoidedTok)} tok` : (isPt ? "0 tok medidos ainda" : "0 tok measured yet"),
+      score: sCodeGraph,
+      view: "environment",
     },
     {
       id: "memory",
@@ -1423,6 +1472,19 @@ function renderPerformance() {
         ? `Existem ${disk.pendingUserDistill} sessão(ões) pendente(s) e ${disk.rawStubCount} raw stub(s). Destilar com subagente Flash converte MBs de log bruto em notas compactas pesquisáveis e libera a limpeza segura Tier B.`
         : `${disk.pendingUserDistill} pending session(s) and ${disk.rawStubCount} raw stub(s) found. Distilling via a Flash subagent turns multi-MB logs into compact searchable notes and unlocks Tier B cleanup.`,
       action: "node scripts/extract-session-digest.mjs --pending",
+    });
+  }
+  if (fin.cgInstalled && fin.cgQueries === 0 && sumSteps > 0) {
+    opps.push({
+      severity: "warn",
+      badge: isPt ? "0 consultas" : "0 queries",
+      title: isPt
+        ? "Ativar Grafo de Código Local nos seus repositórios ativos (.codegraph/graph.json)"
+        : "Activate Local Code Graph in active repositories (.codegraph/graph.json)",
+      body: isPt
+        ? "O code-graph.mjs já está instalado globalmente, mas ainda não registrou consultas neste período. Indexar um repo 1 vez (~250 ms) faz o auto-pilot acionar explore/impact automaticamente em perguntas de arquitetura, fluxo e impacto."
+        : "code-graph.mjs is installed globally but logged 0 queries in this window. Indexing a repo once (~250ms) lets auto-pilot auto-route explore/impact on architecture, flow & blast-radius questions.",
+      action: "node ~/.gemini/config/scripts/code-graph.mjs index .",
     });
   }
   if (cacheHitPct < 85 && sumSteps > 0) {

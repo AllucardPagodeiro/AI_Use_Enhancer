@@ -13,42 +13,49 @@ description: >
 
 Replace multi-turn `grep` + full-file `Read` exploration loops with deterministic, single-shot graph queries at **$0 cloud cost** and **0 fixed MCP tokens**.
 
-## 1. Index or Sync a Repository (Once per Repo / After Major Edits)
+## 1. Global Script Path (Works in Any Repository)
+
+`sync-env.mjs` installs `code-graph.mjs` globally so every project can use it without copying scripts into the repo:
+- **Antigravity:** `~/.gemini/config/scripts/code-graph.mjs`
+- **Claude Code:** `~/.claude/hooks/ai-use-enhancer/code-graph.mjs`
+- **Inside `AI_Use_Enhancer`:** `scripts/code-graph.mjs`
 
 ```bash
 # Optional first step: scope languages, fixtures & generated excludes into .codegraph/config.json
-node scripts/code-graph.mjs census .
+node ~/.gemini/config/scripts/code-graph.mjs census .
 
 # Build local graph (.codegraph/graph.json — gitignored, sub-second on typical repos)
-node scripts/code-graph.mjs index .
+node ~/.gemini/config/scripts/code-graph.mjs index .
 
 # Fast incremental sync (SHA-256 delta: re-parses ONLY modified files)
-node scripts/code-graph.mjs sync .
+node ~/.gemini/config/scripts/code-graph.mjs sync .
 ```
 
 ## 2. Single-Shot Queries (Use BEFORE Multi-Turn Grep/Read Loops)
 
+Every query also logs exact avoided tokens (`rawReferencedFilesTokens - returnedTokens`) to `~/.ai-use-enhancer/code-graph-usage.jsonl` so the Central Control Hub measures real savings in `#performance` and `#costs`.
+
 - **Understand a feature, bug, or architecture (`explore`):**
   ```bash
-  node scripts/code-graph.mjs explore "how does pricing fallback work" --budget 2400
+  node ~/.gemini/config/scripts/code-graph.mjs explore "how does pricing fallback work" --budget 2400
   ```
   Returns ranked hand-written entry points (generated/mock files ranked last), blast-radius dependents, affected tests, and **verbatim line-numbered source slices (`<n>\t<line>`)** capped to `--budget` tokens.
 - **Trace a call path between two endpoints:**
   ```bash
-  node scripts/code-graph.mjs explore "submitPayment writeLedgerEntry"
+  node ~/.gemini/config/scripts/code-graph.mjs explore "submitPayment writeLedgerEntry"
   ```
   Returns the shortest cross-file call chain (`A → B → C`) and verbatim source of each hop in one call.
 - **Check Blast Radius & Affected Test Suites BEFORE Editing (`impact`):**
   ```bash
-  node scripts/code-graph.mjs impact resolveModelRate --depth 3
+  node ~/.gemini/config/scripts/code-graph.mjs impact resolveModelRate --depth 3
   ```
 - **Static Graph Audits (0 LLM tokens):**
   ```bash
-  node scripts/code-graph.mjs callers <symbol>
-  node scripts/code-graph.mjs callees <symbol>
-  node scripts/code-graph.mjs dead-code
-  node scripts/code-graph.mjs cycles
-  node scripts/code-graph.mjs status
+  node ~/.gemini/config/scripts/code-graph.mjs callers <symbol>
+  node ~/.gemini/config/scripts/code-graph.mjs callees <symbol>
+  node ~/.gemini/config/scripts/code-graph.mjs dead-code
+  node ~/.gemini/config/scripts/code-graph.mjs cycles
+  node ~/.gemini/config/scripts/code-graph.mjs status
   ```
 
 ## 3. Anti-Patterns & Freshness Protocol

@@ -177,18 +177,24 @@ def run_order_batch(items):
   assert.equal(pySearch[0].node.name, "normalize_order_payload");
   console.log("[PASS] 8/9 Live staleness warning & SHA-256 incremental sync verified");
 
-  // 9. CLI end-to-end execution check (explore + status --json)
-  const cliStatus = spawnSync(process.execPath, [CODE_GRAPH_BIN, "status", "--dir", tmp, "--json"], { encoding: "utf8" });
+  // 9. CLI end-to-end execution check (explore + status --json + isolated usage telemetry JSONL)
+  const fakeLog = path.join(tmp, "cg-telemetry.jsonl");
+  const cliEnv = { ...process.env, AI_ENHANCER_CODEGRAPH_LOG: fakeLog };
+  const cliStatus = spawnSync(process.execPath, [CODE_GRAPH_BIN, "status", "--dir", tmp, "--json"], { encoding: "utf8", env: cliEnv });
   assert.equal(cliStatus.status, 0, cliStatus.stderr);
   const stJson = JSON.parse(cliStatus.stdout);
   assert.equal(stJson.staleCount, 0);
-  const cliExplore = spawnSync(process.execPath, [CODE_GRAPH_BIN, "explore", "submitPayment", "writeLedgerEntry", "--dir", tmp], { encoding: "utf8" });
+  const cliExplore = spawnSync(process.execPath, [CODE_GRAPH_BIN, "explore", "submitPayment", "writeLedgerEntry", "--dir", tmp], { encoding: "utf8", env: cliEnv });
   assert.equal(cliExplore.status, 0, cliExplore.stderr);
   assert.ok(cliExplore.stdout.includes("### Call Path") && cliExplore.stdout.includes("validatePayment"));
+  assert.ok(fs.existsSync(fakeLog), "CLI explore must write local usage telemetry JSONL");
+  const logRow = JSON.parse(fs.readFileSync(fakeLog, "utf8").trim().split(/\r?\n/)[0]);
+  assert.equal(logRow.cmd, "explore");
+  assert.equal(typeof logRow.avoidedTokens, "number");
   // Verify self-indexing speed on AI_Use_Enhancer_Public in an isolated check (without leaving .codegraph in repo during test)
   const selfCen = runCensus(REPO_ROOT, { writeConfig: false });
   assert.ok(selfCen.totalFiles >= 20, "Self-census should discover repo source files");
-  console.log(`[PASS] 9/9 CLI end-to-end & repo self-census (${selfCen.totalFiles} files) verified`);
+  console.log(`[PASS] 9/9 CLI end-to-end, telemetry logging & repo self-census (${selfCen.totalFiles} files) verified`);
 
   console.log("\nALL 9/9 LOCAL CODE GRAPH TESTS PASSED.");
 } finally {

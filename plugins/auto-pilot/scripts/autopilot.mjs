@@ -28,6 +28,9 @@ const HEAVY_OFFLOAD_ACTIVE = 18_000;
 const HEAVY_OFFLOAD_BYTES = 90_000;
 const TAIL_BYTES = 65_536;
 const MAX_ROUTED_SKILLS_PER_TURN = 2;
+// Broader natural-language architectural/exploration intent used ONLY when the open workspace already has .codegraph/graph.json.
+const INDEXED_CODEGRAPH_EXPLORE_RE =
+  /\b(how\s+does|where\s+is|what\s+(calls|uses|breaks|depends)|trace\s+|como\s+funciona|onde\s+(fica|esta|e\s+usad\w*|foi\s+definid\w*)|o\s+que\s+(quebra|afeta|usa|chama|depende)|fluxo\s+(de|do|da)|arquitetura\s+(de|do|da)|entender\s+(o\s+codigo|a\s+estrutura|esse\s+modulo)|refatorar\s+|refactor\s+)\b/i;
 
 // High-precision EN + PT-BR intent rules for installed zero-fixed-token slash-only skills.
 // Tested against diacritic-stripped lowercase user prompts so typed text with or without accents matches cleanly.
@@ -85,9 +88,10 @@ function handleSessionStart(payload, isClaudeCode) {
   );
 
   const notes = [];
+  const cgBin = resolveCodeGraphBin(isClaudeCode);
   if (hasCodeGraph) {
     notes.push(
-      `[auto-pilot] Local Code Graph detected (.codegraph/graph.json). Prefer "node scripts/code-graph.mjs explore \\"<query>\\"" / "impact <symbol>" before multi-turn grep/Read sweeps.`
+      `[auto-pilot] Local Code Graph detected (.codegraph/graph.json). Prefer \`node "${cgBin}" explore "<query>" --dir "${wsPath}"\` or \`impact <symbol>\` before multi-turn grep/Read sweeps.`
     );
   }
   if (!hasHarness) {
@@ -159,6 +163,17 @@ function extractUserRequest(rawContent) {
   return txt.replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi, "").trim();
 }
 
+function resolveCodeGraphBin(isClaudeCode) {
+  const home = process.env.AI_ENHANCER_HOME || os.homedir();
+  const candidates = isClaudeCode
+    ? [path.join(home, ".claude", "hooks", "ai-use-enhancer", "code-graph.mjs"), path.resolve(__dirname, "..", "..", "..", "scripts", "code-graph.mjs")]
+    : [path.join(home, ".gemini", "config", "scripts", "code-graph.mjs"), path.resolve(__dirname, "..", "..", "..", "scripts", "code-graph.mjs")];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return candidates[0];
+}
+
 function resolveSkillFile(plugin, skill, isClaudeCode) {
   const home = process.env.AI_ENHANCER_HOME || os.homedir();
   const candidates = isClaudeCode
@@ -173,7 +188,7 @@ function resolveSkillFile(plugin, skill, isClaudeCode) {
   return "";
 }
 
-function matchSlashSkills(promptText, isClaudeCode, alreadyRouted) {
+function matchSlashSkills(promptText, isClaudeCode, alreadyRouted, wsPath = "") {
   const raw = String(promptText || "").trim();
   if (raw.length < 12) return [];
   // Skip when the user already explicitly invoked a /slash command.
@@ -189,6 +204,27 @@ function matchSlashSkills(promptText, isClaudeCode, alreadyRouted) {
     if (!filePath) continue;
     hits.push({ ...rule, filePath });
     if (hits.length >= MAX_ROUTED_SKILLS_PER_TURN) break;
+  }
+
+  // Contextual auto-activation for Local Code Graph when the workspace is ALREADY indexed (.codegraph/graph.json)
+  const hasIndexedGraph = Boolean(wsPath && fs.existsSync(path.join(wsPath, ".codegraph", "graph.json")));
+  if (
+    hasIndexedGraph &&
+    !seen.has("code-graph") &&
+    !hits.some((h) => h.skill === "code-graph") &&
+    hits.length < MAX_ROUTED_SKILLS_PER_TURN &&
+    INDEXED_CODEGRAPH_EXPLORE_RE.test(norm)
+  ) {
+    const filePath = resolveSkillFile("maintainer-ops", "code-graph", isClaudeCode);
+    if (filePath) {
+      const cgBin = resolveCodeGraphBin(isClaudeCode);
+      hits.push({
+        skill: "code-graph",
+        plugin: "maintainer-ops",
+        label: `indexed local code graph ready — run: node "${cgBin}" explore "<query>" --dir "${wsPath}"`,
+        filePath,
+      });
+    }
   }
   return hits;
 }
@@ -354,7 +390,12 @@ function handleContextCheck(payload, isClaudeCode) {
       (promptText ? `txt:${promptText.length}:${promptText.slice(0, 48)}` : "");
     if (promptText && promptKey && promptKey !== state.lastPromptKey) {
       state.lastPromptKey = promptKey;
-      skillHits = matchSlashSkills(promptText, isClaudeCode, state.routedSkills);
+      const wsPath = isClaudeCode
+        ? String(payload.cwd || "")
+        : Array.isArray(payload.workspacePaths)
+          ? String(payload.workspacePaths[0] || "")
+          : "";
+      skillHits = matchSlashSkills(promptText, isClaudeCode, state.routedSkills, wsPath);
       if (skillHits.length > 0) {
         state.routedSkills = [...new Set([...state.routedSkills, ...skillHits.map((h) => h.skill)])];
       }

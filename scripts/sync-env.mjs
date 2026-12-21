@@ -22,6 +22,7 @@ export const REPO_ROOT = path.resolve(__dirname, "..");
 const PLUGINS_SRC = path.join(REPO_ROOT, "plugins");
 const RULES_SRC = path.join(REPO_ROOT, "rules");
 const UI_HOOK_SRC = path.join(REPO_ROOT, "scripts", "impeccable-ui-hook.mjs");
+const CODE_GRAPH_SRC = path.join(REPO_ROOT, "scripts", "code-graph.mjs");
 
 const CLAUDE_BEGIN = "<!-- AI_USE_ENHANCER:START -->";
 const CLAUDE_END = "<!-- AI_USE_ENHANCER:END -->";
@@ -190,6 +191,16 @@ function syncAntigravity(opts, plugins, report) {
     report.antigravity.rules.push(ruleDst);
   }
 
+  // Install global Local Code Graph CLI (~/.gemini/config/scripts/code-graph.mjs) so it works in EVERY repo
+  if (fs.existsSync(CODE_GRAPH_SRC)) {
+    const cgDst = path.join(scriptsDst, "code-graph.mjs");
+    if (!dryRun) {
+      fs.copyFileSync(CODE_GRAPH_SRC, cgDst);
+      chmodIfPosix(cgDst, dryRun);
+    }
+    report.antigravity.config.push(cgDst);
+  }
+
   // Install fast cross-platform impeccable UI-only hook & merge cleanly into ~/.gemini/config/hooks.json
   if (plugins.includes("impeccable") && fs.existsSync(UI_HOOK_SRC)) {
     const hookScriptDst = path.join(scriptsDst, "impeccable-ui-hook.mjs");
@@ -293,14 +304,16 @@ function syncClaude(opts, plugins, report) {
     }
   }
 
-  // Copy deterministic hook scripts
+  // Copy deterministic hook & utility scripts
   const guardDst = path.join(hooksDst, "guard.mjs");
   const autoDst = path.join(hooksDst, "autopilot.mjs");
   const uiHookDst = path.join(hooksDst, "impeccable-ui-hook.mjs");
+  const cgDst = path.join(hooksDst, "code-graph.mjs");
   if (!dryRun) {
     if (plugins.includes("ai-jail-guard")) fs.copyFileSync(path.join(PLUGINS_SRC, "ai-jail-guard", "scripts", "guard.mjs"), guardDst);
     if (plugins.includes("auto-pilot")) fs.copyFileSync(path.join(PLUGINS_SRC, "auto-pilot", "scripts", "autopilot.mjs"), autoDst);
     if (plugins.includes("impeccable") && fs.existsSync(UI_HOOK_SRC)) fs.copyFileSync(UI_HOOK_SRC, uiHookDst);
+    if (fs.existsSync(CODE_GRAPH_SRC)) fs.copyFileSync(CODE_GRAPH_SRC, cgDst);
   }
 
   // Merge hooks cleanly into ~/.claude/settings.json
@@ -315,7 +328,7 @@ function syncClaude(opts, plugins, report) {
   }
   if (plugins.includes("auto-pilot")) {
     hooks.SessionStart = upsertClaudeHook(hooks.SessionStart, null, `node "${autoDst}"`, 5);
-    hooks.PreInvocation = upsertClaudeHook(hooks.PreInvocation, null, `node "${autoDst}"`, 5);
+    hooks.UserPromptSubmit = upsertClaudeHook(hooks.UserPromptSubmit, null, `node "${autoDst}"`, 5);
   }
   if (plugins.includes("impeccable")) {
     hooks.PostToolUse = upsertClaudeHook(hooks.PostToolUse, "Edit|Write|MultiEdit", `node "${uiHookDst}"`, 5);
@@ -384,6 +397,7 @@ function verifyEnvironment(opts, plugins, targets) {
     check("antigravity:rule:skill-orchestration.md", fs.existsSync(path.join(cfg, "rules", "skill-orchestration.md")), "global rule");
     check("antigravity:hook:ai-jail-guard", fs.existsSync(path.join(cfg, "plugins", "ai-jail-guard", "hooks.json")), "PreToolUse");
     check("antigravity:hook:auto-pilot", fs.existsSync(path.join(cfg, "plugins", "auto-pilot", "hooks.json")), "SessionStart/PreInvocation");
+    check("antigravity:tool:code-graph.mjs", fs.existsSync(path.join(cfg, "scripts", "code-graph.mjs")), "Local Code Graph CLI");
   }
 
   if (targets.includes("claude")) {
@@ -393,6 +407,7 @@ function verifyEnvironment(opts, plugins, targets) {
     check("claude:skills", present.length === expectedSkills.length, `${present.length}/${expectedSkills.length} skills`);
     check("claude:CLAUDE.md", fs.existsSync(path.join(claude, "CLAUDE.md")), "global rule");
     check("claude:settings.json", fs.existsSync(path.join(claude, "settings.json")), "hooks config");
+    check("claude:tool:code-graph.mjs", fs.existsSync(path.join(claude, "hooks", "ai-use-enhancer", "code-graph.mjs")), "Local Code Graph CLI");
   }
 
   const optionalCli = ["git", "node", "rg", "fd", "jq", "gh", "uv", "ruff", "biome", "ai-memory"];

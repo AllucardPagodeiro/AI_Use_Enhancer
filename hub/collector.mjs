@@ -30,6 +30,7 @@ export function defaultPaths() {
     claudeProjectsDir: path.join(home, ".claude", "projects"),
     geminiConfigDir: path.join(home, ".gemini", "config"),
     claudeConfigDir: path.join(home, ".claude"),
+    codeGraphLogPath: path.join(home, ".ai-use-enhancer", "code-graph-usage.jsonl"),
     wikiDir,
   };
 }
@@ -729,6 +730,39 @@ function collectPluginsRulesHooks(paths) {
   return { plugins, rules, hooks };
 }
 
+function collectCodeGraph(paths) {
+  const agyScript = path.join(paths.geminiConfigDir, "scripts", "code-graph.mjs");
+  const claudeScript = path.join(paths.claudeConfigDir, "hooks", "ai-use-enhancer", "code-graph.mjs");
+  const scriptPath = fs.existsSync(agyScript) ? agyScript : fs.existsSync(claudeScript) ? claudeScript : "";
+  const installed = Boolean(scriptPath);
+  const events = [];
+  if (paths.codeGraphLogPath && fs.existsSync(paths.codeGraphLogPath)) {
+    try {
+      const lines = fs.readFileSync(paths.codeGraphLogPath, "utf8").split(/\r?\n/);
+      for (const line of lines) {
+        if (!line.trim().startsWith("{")) continue;
+        try {
+          const ev = JSON.parse(line);
+          if (ev && ev.cmd && ev.day) {
+            events.push({
+              ts: String(ev.ts || ""),
+              day: String(ev.day),
+              cmd: String(ev.cmd),
+              project: String(ev.project || "unknown"),
+              files: Number(ev.files || 0),
+              symbols: Number(ev.symbols || 0),
+              estTokensReturned: Number(ev.estTokensReturned || 0),
+              avoidedTokens: Number(ev.avoidedTokens || 0),
+              durationMs: Number(ev.durationMs || 0),
+            });
+          }
+        } catch { /* skip corrupt line */ }
+      }
+    } catch { /* ignore unreadable log */ }
+  }
+  return { installed, scriptPath, events };
+}
+
 export async function collectLiveSnapshot(customPaths = {}) {
   const paths = { ...defaultPaths(), ...customPaths };
   const [memData, toolchain] = await Promise.all([
@@ -742,6 +776,7 @@ export async function collectLiveSnapshot(customPaths = {}) {
   ]);
 
   const { plugins, rules, hooks } = collectPluginsRulesHooks(paths);
+  const codeGraph = collectCodeGraph(paths);
   const records = [...agy.records, ...claude.records];
   const sessions = [...agy.sessions, ...claude.sessions].sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt)));
 
@@ -770,6 +805,7 @@ export async function collectLiveSnapshot(customPaths = {}) {
       plugins,
       rules,
       hooks,
+      codeGraph,
       disk: {
         brainTotalMB: Number((agy.brainTotalBytes / 1_048_576).toFixed(1)),
         brainSessions: agy.sessions.length,

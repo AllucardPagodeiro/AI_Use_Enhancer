@@ -283,10 +283,22 @@ export function buildDemoSnapshot() {
       ],
       hooks: [
         { name: "ai-jail-guard", event: "PreToolUse", latencyMs: 42, tokenCost: 0, scope: "Secrets + workspace + Git safety" },
-        { name: "auto-pilot", event: "SessionStart + PreInvocation", latencyMs: 40, tokenCost: 0, scope: "/compact watchdog + harness check" },
+        { name: "auto-pilot", event: "SessionStart + PreInvocation", latencyMs: 40, tokenCost: 0, scope: "/compact watchdog + JIT skill router" },
         { name: "ai-memory", event: "SessionStart + PostToolUse + Stop", latencyMs: 18, tokenCost: 0, scope: "Zero-LLM capture (denylist + drop pre-tool-use)" },
         { name: "verify-edit", event: "PostToolUse", latencyMs: 65, tokenCost: 0, scope: "Instant ruff / biome checks per edit" },
       ],
+      codeGraph: {
+        installed: true,
+        scriptPath: "~/.gemini/config/scripts/code-graph.mjs",
+        events: [
+          { ts: daysAgoIso(5), day: daysAgoIso(5).slice(0, 10), cmd: "index", project: "acme-api", files: 142, symbols: 1180, estTokensReturned: 0, avoidedTokens: 0, durationMs: 410 },
+          { ts: daysAgoIso(4), day: daysAgoIso(4).slice(0, 10), cmd: "explore", project: "acme-api", files: 142, symbols: 1180, estTokensReturned: 1420, avoidedTokens: 16800, durationMs: 38 },
+          { ts: daysAgoIso(3), day: daysAgoIso(3).slice(0, 10), cmd: "impact", project: "acme-api", files: 142, symbols: 1180, estTokensReturned: 210, avoidedTokens: 12400, durationMs: 24 },
+          { ts: daysAgoIso(2), day: daysAgoIso(2).slice(0, 10), cmd: "explore", project: "storefront-ui", files: 98, symbols: 840, estTokensReturned: 1290, avoidedTokens: 14200, durationMs: 31 },
+          { ts: daysAgoIso(1), day: daysAgoIso(1).slice(0, 10), cmd: "explore", project: "ai-use-enhancer", files: 50, symbols: 406, estTokensReturned: 1150, avoidedTokens: 9600, durationMs: 22 },
+          { ts: daysAgoIso(0), day: daysAgoIso(0).slice(0, 10), cmd: "impact", project: "ai-use-enhancer", files: 50, symbols: 406, estTokensReturned: 180, avoidedTokens: 7800, durationMs: 19 },
+        ],
+      },
       disk: {
         brainTotalMB: 48.6,
         brainSessions: 19,

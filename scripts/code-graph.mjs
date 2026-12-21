@@ -11,6 +11,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -1262,7 +1263,34 @@ function parseCliArgs(argv) {
   return { cmd, pos, dir, json, budget, depth };
 }
 
+function estimateAvoidedTokens(ctx, relPaths, returnedTokens, maxFiles = 8) {
+  const unique = [...new Set((relPaths || []).filter(Boolean))].slice(0, maxFiles);
+  let rawBytes = 0;
+  for (const rel of unique) {
+    const rec = ctx.graph?.fileRecords?.[rel];
+    if (rec?.size) rawBytes += rec.size;
+  }
+  const rawTokens = Math.round(rawBytes / 4);
+  return Math.max(0, rawTokens - Math.max(0, Number(returnedTokens) || 0));
+}
+
+export function recordUsageTelemetry(evt) {
+  if (process.env.AI_ENHANCER_NO_TELEMETRY === "1") return;
+  try {
+    const logPath =
+      process.env.AI_ENHANCER_CODEGRAPH_LOG ||
+      path.join(os.homedir(), ".ai-use-enhancer", "code-graph-usage.jsonl");
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    const now = new Date().toISOString();
+    const row = { ts: now, day: now.slice(0, 10), ...evt };
+    fs.appendFileSync(logPath, JSON.stringify(row) + "\n", "utf8");
+  } catch {
+    // Telemetry is strictly best-effort and never breaks CLI execution.
+  }
+}
+
 function runCli(argv) {
+  const t0 = Date.now();
   const { cmd, pos, dir, json, budget, depth } = parseCliArgs(argv);
   if (cmd === "help" || argv.includes("--help") || argv.includes("-h")) {
     console.log(
@@ -1291,11 +1319,22 @@ function runCli(argv) {
   if (cmd === "index" || cmd === "sync") {
     const targetDir = pos[0] ? path.resolve(pos[0]) : dir;
     const res = indexRepo(targetDir, { incremental: cmd === "sync" });
+    recordUsageTelemetry({
+      cmd: res.mode,
+      project: path.basename(targetDir),
+      files: res.files,
+      symbols: res.symbols,
+      edges: res.edges,
+      estTokensReturned: 0,
+      avoidedTokens: 0,
+      durationMs: res.durationMs,
+    });
     console.log(json ? JSON.stringify(res, null, 2) : `[code-graph ${res.mode}] ${res.files} files (${res.parsedFiles} parsed, ${res.reusedFiles} unchanged, ${res.deletedFiles} removed) · ${res.symbols} symbols · ${res.edges} edges in ${res.durationMs}ms`);
     return;
   }
 
   const ctx = loadGraph(dir);
+  const project = path.basename(ctx.absRoot);
 
   if (cmd === "status") {
     const stale = detectStaleFiles(ctx.absRoot, ctx.graph);
@@ -1307,12 +1346,37 @@ function runCli(argv) {
   if (cmd === "explore") {
     const query = pos.join(" ");
     const res = exploreQuery(ctx, query, { budgetTokens: budget, depth });
+    const refFiles = [
+      ...res.entryPoints.map((n) => n.filePath),
+      ...(res.callPath || []).map((n) => n.filePath),
+      ...res.blastRadius.affectedFiles,
+    ];
+    recordUsageTelemetry({
+      cmd: "explore",
+      project,
+      files: ctx.graph.stats?.files || 0,
+      symbols: ctx.graph.stats?.symbols || 0,
+      estTokensReturned: res.estTokens,
+      avoidedTokens: estimateAvoidedTokens(ctx, refFiles, res.estTokens, 8),
+      durationMs: Date.now() - t0,
+    });
     console.log(json ? JSON.stringify(res, null, 2) : formatExploreMarkdown(res));
     return;
   }
 
   if (cmd === "impact") {
     const res = computeImpact(ctx, pos.join(" "), Math.max(depth, 3));
+    const refFiles = [...res.roots.map((r) => r.filePath), ...res.affectedFiles];
+    const outTok = Math.round(JSON.stringify(res.affectedFiles).length / 4) + 120;
+    recordUsageTelemetry({
+      cmd: "impact",
+      project,
+      files: ctx.graph.stats?.files || 0,
+      symbols: ctx.graph.stats?.symbols || 0,
+      estTokensReturned: outTok,
+      avoidedTokens: estimateAvoidedTokens(ctx, refFiles, outTok, 8),
+      durationMs: Date.now() - t0,
+    });
     if (json) {
       console.log(JSON.stringify(res, null, 2));
     } else {
@@ -1344,6 +1408,16 @@ function runCli(argv) {
       .filter((e) => e.kind !== "contains")
       .map((e) => ({ kind: e.kind, line: e.line, node: ctx.nodeById.get(cmd === "callers" ? e.source : e.target) }))
       .filter((r) => r.node);
+    const refFiles = [nd.filePath, ...rels.map((r) => r.node.filePath)];
+    recordUsageTelemetry({
+      cmd,
+      project,
+      files: ctx.graph.stats?.files || 0,
+      symbols: ctx.graph.stats?.symbols || 0,
+      estTokensReturned: 180,
+      avoidedTokens: estimateAvoidedTokens(ctx, refFiles, 180, 6),
+      durationMs: Date.now() - t0,
+    });
     if (cmd === "node") {
       const slice = readNumberedSlice(ctx.absRoot, nd.filePath, nd.startLine, nd.endLine, 120);
       console.log(json ? JSON.stringify({ node: nd, source: slice }, null, 2) : `### ${nd.name} (${nd.kind}) — \`${nd.filePath}:${nd.startLine}-${nd.endLine}\`\n\`\`\`${nd.language}\n${slice}\n\`\`\``);
@@ -1355,12 +1429,30 @@ function runCli(argv) {
 
   if (cmd === "dead-code") {
     const dead = findDeadCode(ctx);
+    recordUsageTelemetry({
+      cmd: "dead-code",
+      project,
+      files: ctx.graph.stats?.files || 0,
+      symbols: ctx.graph.stats?.symbols || 0,
+      estTokensReturned: 250,
+      avoidedTokens: estimateAvoidedTokens(ctx, Object.keys(ctx.graph.fileRecords || {}), 250, 10),
+      durationMs: Date.now() - t0,
+    });
     console.log(json ? JSON.stringify(dead, null, 2) : dead.length ? dead.map((n) => `- \`${n.filePath}:${n.startLine}\` **${n.name}** (${n.kind})`).join("\n") : "No unreferenced private symbols detected.");
     return;
   }
 
   if (cmd === "cycles") {
     const cycles = findCycles(ctx);
+    recordUsageTelemetry({
+      cmd: "cycles",
+      project,
+      files: ctx.graph.stats?.files || 0,
+      symbols: ctx.graph.stats?.symbols || 0,
+      estTokensReturned: 200,
+      avoidedTokens: estimateAvoidedTokens(ctx, Object.keys(ctx.graph.fileRecords || {}), 200, 10),
+      durationMs: Date.now() - t0,
+    });
     console.log(json ? JSON.stringify(cycles, null, 2) : cycles.length ? cycles.map((c) => `- ${c.join(" → ")}`).join("\n") : "No circular file dependencies detected.");
     return;
   }

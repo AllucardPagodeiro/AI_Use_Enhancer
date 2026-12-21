@@ -240,12 +240,50 @@ try {
   assert.ok(comboOut.injectSteps[0].systemMessage.systemMessage.includes("/chrome-extensions"));
   assert.ok(comboOut.injectSteps[1].systemMessage.metadata.user_markdown.includes("/compact"));
 
+  // 10. Indexed workspace (.codegraph/graph.json) auto-activates /code-graph on natural PT-BR exploration prompts, silent on trivial turns
+  const agyCgSkill = path.join(fakeHome, ".gemini", "config", "plugins", "maintainer-ops", "skills", "code-graph", "SKILL.md");
+  const agyCgBin = path.join(fakeHome, ".gemini", "config", "scripts", "code-graph.mjs");
+  for (const f of [agyCgSkill, agyCgBin]) {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, "// stub\n");
+  }
+  const cgAutoId = `test-cgauto-${Date.now()}`;
+  const cgAutoHit = runHook(
+    {
+      hookEventName: "PreInvocation",
+      conversationId: cgAutoId,
+      invocationNum: 0,
+      initialNumSteps: 1,
+      workspacePaths: [configuredRepo],
+      prompt: "como funciona o fluxo de pagamento nesse projeto?",
+    },
+    { AI_ENHANCER_HOME: fakeHome }
+  );
+  assert.ok(cgAutoHit.injectSteps[0].systemMessage.systemMessage.includes("/code-graph"));
+  assert.ok(cgAutoHit.injectSteps[0].systemMessage.systemMessage.includes("code-graph.mjs"));
+  // Trivial prompt inside indexed repo stays silent (0 tokens)
+  const cgTrivId = `test-cgtriv-${Date.now()}`;
+  assert.deepEqual(
+    runHook(
+      {
+        hookEventName: "PreInvocation",
+        conversationId: cgTrivId,
+        invocationNum: 0,
+        initialNumSteps: 1,
+        workspacePaths: [configuredRepo],
+        prompt: "arruma esse erro de digitacao no titulo",
+      },
+      { AI_ENHANCER_HOME: fakeHome }
+    ),
+    {}
+  );
+
   // Cleanup temp state files created by test IDs
-  for (const id of [ccId, agyId, heavyId, cohesiveId, driftId, balId, agySkillId, ccSkillId, comboId]) {
+  for (const id of [ccId, agyId, heavyId, cohesiveId, driftId, balId, agySkillId, ccSkillId, comboId, cgAutoId, cgTrivId]) {
     fs.rmSync(path.join(os.tmpdir(), `ai-autopilot-${id}.json`), { force: true });
   }
 
-  console.log("ALL 15/15 AUTO-PILOT TESTS PASSED (Claude Code + Antigravity + JIT Skill Router).");
+  console.log("ALL 16/16 AUTO-PILOT TESTS PASSED (Claude Code + Antigravity + JIT Skill Router).");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
